@@ -1,2 +1,7 @@
 thu/ban-thu.html
 .DS_Store
+CLAUDE.local.md
+.clasp.json
+.clasprc.json
+__pycache__/
+*dan_vao_Apps_Script*.txt

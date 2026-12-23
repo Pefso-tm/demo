@@ -94,8 +94,5 @@ File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút,
 - Khi thêm hoặc đổi tên file giao diện, tăng số ở `KHO` trong `docs/sw.js`.
 - Không đổi tên cột ở dòng 1 của các file Sheet. App tìm cột theo tên và sẽ báo thiếu cột.
 
-## Chạy thử
-```
-node thu/kiem-thu.js
-python3 thu/dung-ban-thu.py   # tạo thu/ban-thu.html
-```
+## Chạy thử và kiểm thử
+Xem mục Kiểm thử trong `CLAUDE.md`. `python3 thu/dung-ban-thu.py` tạo `thu/ban-thu.html`, bản chạy thử với dữ liệu hư cấu.

@@ -1,0 +1,70 @@
+# PEFSO App: hướng dẫn cho Claude Code
+
+App web nội bộ của Pefso (nhà máy đồ mây tre tại Hà Nội, chủ yếu xuất khẩu, sản xuất theo đơn). Người dùng: CEO, Sales, Kế toán, Quản lý sản xuất, trên cả máy tính và điện thoại. Trả lời và viết giao diện bằng **tiếng Việt**, câu ngắn, dễ hiểu với người không làm kỹ thuật.
+
+Thông tin riêng (mã file Google Sheet, bối cảnh, việc tồn đọng) nằm ở `CLAUDE.local.md`, file này không có trên GitHub. Nếu không thấy file đó, hỏi chủ dự án.
+
+## Kiến trúc
+
+```
+docs/ (GitHub Pages)  --POST JSON-->  apps-script/Code.gs (Web app)  -->  Google Sheets
+```
+
+- `docs/app.js`: toàn bộ giao diện. JavaScript thuần, không framework, không bước build.
+- `docs/bao-gia.js`: báo giá tiếng Anh, dùng chung cho bản xem trước và PDF.
+- `docs/config.js`: địa chỉ máy chủ và Client ID. Không phải mật khẩu.
+- `docs/sw.js`, `docs/manifest.webmanifest`: để cài app lên điện thoại.
+- `apps-script/Code.gs`: máy chủ. Mọi kiểm tra quyền và tính tiền nằm ở đây.
+- `thu/`: máy chủ giả lập, dữ liệu hư cấu, kiểm thử.
+
+Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ liệu khác khi chủ dự án chưa đồng ý.
+
+## Quy tắc bắt buộc
+
+1. **Kho này công khai.** Không commit mã file Sheet, dữ liệu khách, giá, mật khẩu, Client secret, `CLAUDE.local.md`, `.clasp.json`. Dữ liệu thử phải là hư cấu.
+2. **Quyền kiểm tra ở máy chủ, theo từng cột.** Ẩn nút ở giao diện là chưa đủ. Cột nào không có trong `COT` thì không gửi về app. Cột nào một vai không được xem thì khai ở `COT_THEO_VAI_TRO`.
+3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO.
+4. **Sales không được gửi báo giá khi CEO chưa duyệt giá.** Sửa báo giá đã duyệt thì phải duyệt lại.
+5. **Tìm cột theo tên ở dòng 1**, không theo vị trí. Không đổi tên, xóa hay chèn cột vào giữa. Cột mới thêm ở cuối, trong `caiDat()`.
+6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master.
+7. **Chữ người dùng nhập phải đi qua `chu()`** trước khi ghi Sheet (chặn công thức, giữ số 0 và dấu + của điện thoại). Khi hiện ra HTML phải qua `h()`.
+8. **Mọi thao tác ghi nằm trong `khoa()`**, có so phiên bản dòng (`_v`) để không đè bản người khác vừa sửa, và có `ghiNhatKy()`.
+9. **Không bao giờ hiện dữ liệu mẫu trong app thật.** Lỗi máy chủ thì báo lỗi.
+10. Không lưu dữ liệu khách hay giá trong service worker hoặc bộ nhớ trình duyệt.
+
+## Quy ước nghiệp vụ
+
+- Trạng thái đơn, đi từng bước: Báo giá, Đã chốt, Đang sản xuất, Đã đóng gói, Đã xuất giao, Đã thu tiền, Đóng. Ai được chuyển bước nào: xem `DUOC_CHUYEN`. Chỉ CEO được lùi bước.
+- Số đơn `DBH-2026-0001`, mã khách `KH-0001`, do máy chủ cấp.
+- Mã sản phẩm `XX-<kiểu và cỡ>-NN`: Banneton dùng `BN` (rổ), `LN` (lót), `AC` (phụ kiện); que mây `RT`; tre `BM`. Không dùng tiền tố `PF`.
+- Sản phẩm thêm từ app luôn là `Draft`, duyệt trong file Product Master.
+- Báo giá có hiệu lực 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá.
+- Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
+- MISA giữ sổ kế toán chính thức. App chỉ theo dõi công nợ.
+
+## Giao diện
+
+- Cam `#f79733` của logo là màu chủ đạo, xanh lá đậm `#12352e` cho chữ, nền trắng và xám nhạt. Chữ Be Vietnam Pro. Họa tiết đan mây chỉ dùng ở màn hình đăng nhập và menu.
+- Mọi trang con có nút quay lại. Cỡ ô bấm tối thiểu 44px. Thử ở bề rộng 375px và 1280px.
+- Không dùng `alert`, `confirm`: đã có `bao()`, `hoi()`, `hopThoai()`, `nhapNhanh()`.
+- CSP trong `index.html` chỉ cho script của chính trang. Thư viện mới phải đặt trong `docs/`.
+
+## Kiểm thử, chạy trước mỗi lần đẩy
+
+```
+node thu/kiem-thu.js             # máy chủ: quyền, ghi, tính tiền, trùng sửa
+node thu/cai-dat.js              # hàm caiDat()
+python3 thu/giao-dien.py         # giao diện, PDF (cần playwright và Chrome)
+python3 thu/phan-quyen.py        # phân quyền, xem thử vai
+python3 thu/cai-app-dang-nhap.py # cài app, đăng nhập, mất mạng
+```
+
+Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
+
+## Đưa lên bản thật
+
+- **Giao diện:** đẩy nhánh `main`, GitHub Pages tự cập nhật từ `docs/` sau 1 đến 3 phút. Khi thêm hoặc đổi tên file, cập nhật danh sách `FILE` và tăng số ở `KHO` trong `docs/sw.js`.
+- **Máy chủ:** đẩy lên GitHub **không** cập nhật Apps Script. Phải đưa `Code.gs` vào dự án Apps Script, rồi Deploy, Manage deployments, sửa bản đang dùng, chọn New version. Không tạo New deployment vì địa chỉ `/exec` sẽ khác.
+- Tăng `PHIEN_BAN` trong `Code.gs` mỗi lần sửa. Mở địa chỉ `/exec` để xem phiên bản đang chạy.
+- Đưa máy chủ lên trước, giao diện sau, để giao diện mới không gọi chức năng chưa có.
+- Đẩy lên `main` là nhân viên dùng ngay. Hỏi chủ dự án trước khi đẩy, và trước khi chạy bất cứ thứ gì ghi vào Sheet thật.
