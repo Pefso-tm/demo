@@ -3,7 +3,7 @@
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  */
-var PHIEN_BAN = '1.2.0';
+var PHIEN_BAN = '1.3.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -42,6 +42,7 @@ var COT = {
   khach: ['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Nguoi_lien_he', 'Thi_truong', 'Vai_tro', 'Email', 'Email_khac', 'Dien_thoai', 'WhatsApp', 'Link_WhatsApp', 'Muc_uu_tien', 'Nguoi_phu_trach', 'Ghi_chu'],
   khachDong: ['Ma_KH', 'Dong_san_pham', 'Trang_thai', 'Lich_su_giao_dich', 'San_pham', 'So_luong', 'Viec_tiep_theo', 'Ngay_hen'],
   sanPham: ['SKU', 'Category', 'Subcategory', 'Product Name', 'Dimensions', 'Unit', 'Status', 'Shape', 'Material', 'Color', 'MOQ', 'Packing', 'Description', 'Matching SKU'],
+  nguoiDung: ['Email', 'Ten', 'Vai_tro', 'Trang_thai'],
   don: ['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt'],
   donDong: ['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền']
 };
@@ -62,7 +63,7 @@ function doPost(e) {
   try {
     var y = JSON.parse(e.postData.contents);
     if (y.action === 'dangNhap') return traLoi({ ok: true, data: dangNhap(y.credential) });
-    var nguoi = nguoiTuPhien(y.token);
+    var nguoi = nguoiTuPhien(y.token, y.vaiThu);
     var ham = Object.prototype.hasOwnProperty.call(HANH_DONG, y.action) ? HANH_DONG[y.action] : null;
     if (!ham) throw loi('KHONG_HO_TRO', 'Máy chủ chưa có chức năng "' + y.action + '". Cần triển khai lại bản Code.gs mới nhất.');
     return traLoi({ ok: true, data: ham(nguoi, y.data || {}) });
@@ -71,7 +72,7 @@ function doPost(e) {
     return traLoi({ ok: false, ma: err.ma || 'LOI_MAY_CHU', trung: err.trung, loi: err.ma ? err.message : 'Máy chủ gặp lỗi. Dữ liệu vừa nhập có thể chưa được lưu, hãy tải lại rồi kiểm tra.' });
   }
 }
-var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, dangXuat: dangXuat };
+var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
 
 function traLoi(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function loi(ma, thongBao) { var e = new Error(thongBao); e.ma = ma; return e; }
@@ -95,11 +96,14 @@ function dangNhap(credential) {
   khoa(function () { ghiNhatKy(nguoi, 'Đăng nhập', '', '', ''); });
   return { token: token, nguoi: nguoi };
 }
-function nguoiTuPhien(token) {
+function nguoiTuPhien(token, vaiThu) {
   if (typeof token !== 'string' || token.length < 60) throw loi('HET_PHIEN', 'Hãy đăng nhập lại.');
   var ph = String(PropertiesService.getScriptProperties().getProperty('P:' + bam(token)) || '').split('|'), email = ph[1];
   if (!email || Number(ph[0]) < Date.now()) throw loi('HET_PHIEN', 'Phiên làm việc đã hết. Hãy đăng nhập lại.');
-  var n = timNguoi(email); n._token = token; return n;
+  var n = timNguoi(email); n._token = token; n.vaiThat = n.vaiTro;
+  // CEO xem thử vai trò khác: máy chủ áp đúng quyền của vai đó, chỉ có thể hạ quyền chứ không nâng.
+  if (vaiThu && n.vaiThat === 'CEO' && Object.prototype.hasOwnProperty.call(VAI_TRO, vaiThu)) n.vaiTro = vaiThu;
+  return n;
 }
 function timNguoi(email) {
   email = String(email).trim().toLowerCase();
@@ -146,7 +150,7 @@ function maTiep(dong, cot, dau, soChuSo) {
 function homNay() { return Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd'); }
 function ghiNhatKy(nguoi, viec, ma, cu, moi) {
   var s = moBang('nhatKy').s, b = { s: s, cot: s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0] };
-  themDong(b, { Thoi_gian: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss'), Email: chu(nguoi.email), Viec: chu(viec), Ma: chu(ma), Truoc: chu(String(cu).slice(0, 2000)), Sau: chu(String(moi).slice(0, 2000)) });
+  themDong(b, { Thoi_gian: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss'), Email: chu(nguoi.email), Viec: chu(viec + (nguoi.vaiThat && nguoi.vaiThat !== nguoi.vaiTro ? ' (thử vai ' + VAI_TRO[nguoi.vaiTro] + ')' : '')), Ma: chu(ma), Truoc: chu(String(cu).slice(0, 2000)), Sau: chu(String(moi).slice(0, 2000)) });
 }
 
 /* ---------- Tải dữ liệu theo quyền ---------- */
@@ -154,7 +158,7 @@ function cotDuocXem(nguoi, ten) { var r = COT_THEO_VAI_TRO[nguoi.vaiTro]; return
 function locDong(nguoi, ten, o) { var r = ten === 'donDong' || ten === 'sanPham' ? {} : { _v: phienBanDong(ten, o) }; cotDuocXem(nguoi, ten).forEach(function (c) { r[c] = o[c] === undefined ? '' : o[c]; }); return r; }
 function taiDuLieu(nguoi) {
   var kq = {
-    nguoi: { email: nguoi.email, ten: nguoi.ten, vaiTro: nguoi.vaiTro, tenVaiTro: VAI_TRO[nguoi.vaiTro] }, homNay: homNay(), phienBan: PHIEN_BAN,
+    nguoi: { email: nguoi.email, ten: nguoi.ten, vaiTro: nguoi.vaiTro, tenVaiTro: VAI_TRO[nguoi.vaiTro], vaiThat: nguoi.vaiThat }, homNay: homNay(), phienBan: PHIEN_BAN,
     danhMuc: { trangThaiDon: TRANG_THAI_DON, duocChuyen: DUOC_CHUYEN, dongSP: DONG_SP, trangThaiKH: TRANG_THAI_KH, tienTe: TIEN_TE, incoterms: INCOTERMS, nhomSP: NHOM_SP, dauMa: DAU_MA, hieuLuc: HIEU_LUC }
   };
   if (nguoi.vaiTro !== 'SANXUAT') { kq.congTy = {}; docBang('congTy').dong.forEach(function (d) { kq.congTy[d.Muc] = d.Gia_tri; }); }
@@ -162,6 +166,30 @@ function taiDuLieu(nguoi) {
     kq[t] = cotDuocXem(nguoi, t).length ? docBang(t).dong.map(function (o) { return locDong(nguoi, t, o); }) : [];
   });
   return kq;
+}
+
+/* ---------- Nhân viên và phân quyền ---------- */
+function dsNguoiDung(nguoi) { can(nguoi, ['CEO']); return { ds: docBang('nguoiDung').dong.map(function (o) { return locDong(nguoi, 'nguoiDung', o); }) }; }
+function luuNguoiDung(nguoi, d) {
+  can(nguoi, ['CEO']);
+  var email = String(d.email || '').trim().toLowerCase(), g = { Ten: String(d.ten || '').trim().slice(0, 100), Vai_tro: d.vaiTro, Trang_thai: d.trangThai };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw loi('DU_LIEU', 'Email không đúng dạng.');
+  if (!g.Ten) throw loi('DU_LIEU', 'Cần nhập tên.');
+  if (typeof g.Vai_tro !== 'string' || !Object.prototype.hasOwnProperty.call(VAI_TRO, g.Vai_tro)) throw loi('DU_LIEU', 'Cần chọn vai trò.');
+  if (['Đang dùng', 'Ngừng'].indexOf(g.Trang_thai) < 0) throw loi('DU_LIEU', 'Trạng thái không hợp lệ.');
+  if (email === nguoi.email && (g.Vai_tro !== 'CEO' || g.Trang_thai !== 'Đang dùng')) throw loi('DU_LIEU', 'Không tự bỏ quyền CEO của chính mình được, để tránh không còn ai quản trị app.');
+  return khoa(function () {
+    var b = docBang('nguoiDung'), cu = b.dong.filter(function (x) { return String(x.Email).trim().toLowerCase() === email; })[0], o = { Email: email, Ten: g.Ten, Vai_tro: g.Vai_tro, Trang_thai: g.Trang_thai };
+    if (d.v) {
+      if (!cu || phienBanDong('nguoiDung', cu) !== d.v) throw loi('DA_DOI', 'Nhân viên này vừa được người khác sửa. Hãy mở lại mục Phân quyền.');
+      o.Email = cu.Email; ghiO(b, cu._hang, { Ten: chu(g.Ten), Vai_tro: g.Vai_tro, Trang_thai: g.Trang_thai });
+    } else {
+      if (cu) throw loi('DU_LIEU', 'Email này đã có trong danh sách.');
+      themDong(b, { Email: chu(email), Ten: chu(g.Ten), Vai_tro: g.Vai_tro, Trang_thai: g.Trang_thai });
+    }
+    ghiNhatKy(nguoi, cu ? 'Sửa quyền' : 'Thêm nhân viên', email, cu ? [cu.Ten, cu.Vai_tro, cu.Trang_thai].join(', ') : '', [g.Ten, g.Vai_tro, g.Trang_thai].join(', '));
+    return { nguoi: locDong(nguoi, 'nguoiDung', o) };
+  });
 }
 
 /* ---------- Khách hàng ---------- */

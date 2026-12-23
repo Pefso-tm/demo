@@ -41,7 +41,7 @@ Làm bằng tài khoản Google sở hữu các file Sheet.
 2. Trong kho GitHub: Settings, Pages, Deploy from a branch, nhánh `main`, thư mục `/docs`.
 
 ### 4. Cấp quyền cho nhân viên
-Trong file `PEFSO_App_Cau_hinh`, tab `Nguoi_dung`, thêm mỗi người một dòng: email, tên, vai trò (`CEO`, `SALES`, `KETOAN`, `SANXUAT`), trạng thái `Đang dùng`. Đổi thành `Ngừng` là người đó mất quyền ngay. **Không chia sẻ file này cho nhân viên.**
+CEO mở mục **Phân quyền** trong app: thêm nhân viên, đổi vai trò, cho ngừng, hoặc xem thử app dưới từng vai trò. Danh sách được lưu ở tab `Nguoi_dung` của file `PEFSO_App_Cau_hinh`. **Không chia sẻ file này cho nhân viên**, vì ai sửa được file là tự nâng quyền được.
 
 Nhân viên không cần quyền vào các file Sheet gốc. Nếu họ đang có quyền, họ vẫn mở thẳng được file và thấy cả cột giá, nên cần gỡ quyền đó.
 

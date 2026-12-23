@@ -62,6 +62,18 @@ T('thêm sản phẩm: ghi đúng cột, luôn là Draft, chép công thức QA,
   ma(sales('luuSanPham', { giaTri: { ...g0, SKU: 'BN-DR300-01', Category: 'Rattan', Dimensions: 'Ø3 × 300 mm' } }), 'DU_LIEU'); ma(sales('luuSanPham', { giaTri: { ...g0, SKU: 'RT-DR300-01', Category: 'Rattan', Dimensions: 'Ø3 × 300 mm' } }), 'OK');
   ma(sales('luuDon', G({}, [{ SKU: 'BN-R240-01', 'Số lượng': 10, 'Đơn giá': 2 }])), 'OK');
 });
+T('phân quyền: chỉ CEO, không tự khóa mình, có hiệu lực ngay, chặn trùng và bản cũ', () => {
+  [sales, kt, sx].forEach(u => { ma(u('dsNguoiDung'), 'KHONG_CO_QUYEN'); ma(u('luuNguoiDung', { email: 'x@y.co', ten: 'x', vaiTro: 'CEO', trangThai: 'Đang dùng' }), 'KHONG_CO_QUYEN'); });
+  const n = (x, u = ceo) => u('luuNguoiDung', { email: 'moi@vidu.test', ten: 'Mới', vaiTro: 'SALES', trangThai: 'Đang dùng', ...x }); const r = n({ email: ' MOI@vidu.test ' }); ma(r, 'OK'); ma(n({}), 'DU_LIEU'); ma(n({ email: 'a' }), 'DU_LIEU'); ma(n({ email: 'b@c.co', vaiTro: 'constructor' }), 'DU_LIEU');
+  const u = vao('moi@vidu.test'); assert(D(u).congTy); const s = n({ v: r.data.nguoi._v, vaiTro: 'SANXUAT' }); ma(s, 'OK'); assert(!D(u).congTy); ma(n({ v: r.data.nguoi._v }), 'DA_DOI'); ma(n({ v: s.data.nguoi._v, trangThai: 'Ngừng' }), 'OK'); ma(u('taiDuLieu'), 'KHONG_CO_QUYEN');
+  const toi = ceo('dsNguoiDung').data.ds.find(x => x.Email === 'ceo@vidu.test'); ma(n({ email: 'ceo@vidu.test', v: toi._v }), 'DU_LIEU'); ma(n({ email: 'ceo@vidu.test', v: toi._v, vaiTro: 'CEO', trangThai: 'Ngừng' }), 'DU_LIEU');
+});
+T('xem thử vai: CEO nhận đúng quyền của vai đó; vai khác không nâng quyền được', () => {
+  const thu = (e, vaiThu) => { const t = goi({ action: 'dangNhap', credential: cred(e) }).data.token; return (action, data) => goi({ action, data, token: t, vaiThu }); };
+  const c = thu('ceo@vidu.test', 'SANXUAT'), a = D(c), b = D(sx); assert.deepStrictEqual([a.don, a.donDong, a.khach, a.khachDong, a.congTy], [b.don, b.donDong, b.khach, b.khachDong, b.congTy]); assert.strictEqual(a.nguoi.vaiThat, 'CEO');
+  ['luuDon', 'luuKhach', 'duyetGia', 'dsNguoiDung', 'luuNguoiDung'].forEach(x => ma(c(x, {}), 'KHONG_CO_QUYEN'));
+  const s = thu('sanxuat@vidu.test', 'CEO'); assert.strictEqual(D(s).nguoi.vaiTro, 'SANXUAT'); ma(s('dsNguoiDung'), 'KHONG_CO_QUYEN'); assert.strictEqual(D(thu('ceo@vidu.test', 'xyz')).nguoi.vaiTro, 'CEO');
+});
 T('khóa quyền có hiệu lực ngay, đăng xuất hủy phiên', () => { tab('ch', 'Nguoi_dung')[2][3] = 'Ngừng'; ma(sales('taiDuLieu'), 'KHONG_CO_QUYEN'); ma(kt('dangXuat'), 'OK'); ma(kt('taiDuLieu'), 'HET_PHIEN'); Object.keys(tt).filter(k => k.startsWith('P:')).forEach(k => { tt[k] = '1|ceo@vidu.test'; }); ma(ceo('taiDuLieu'), 'HET_PHIEN'); vao('ceo@vidu.test'); assert.strictEqual(Object.keys(tt).filter(k => k.startsWith('P:')).length, 1); });
 T('thiếu cột thì báo rõ, không ghi sai chỗ', () => { const ceo = vao('ceo@vidu.test'); tab('kh', 'Khach_hang')[0][2] = 'Tên'; ma(ceo('taiDuLieu'), 'THIEU_COT'); });
 T('nhật ký ghi đủ việc', () => { const v = new Set(tab('ch', 'Nhat_ky').map(r => r[2])); ['Đăng nhập', 'Thêm sản phẩm', 'Sửa khách', 'Thêm khách', 'Thêm đơn', 'Sửa đơn', 'Chuyển trạng thái đơn'].forEach(x => assert(v.has(x), x)); });
