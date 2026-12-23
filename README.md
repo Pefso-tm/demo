@@ -1,0 +1,101 @@
+# PEFSO App
+
+App web nội bộ: khách hàng, sản phẩm, đơn hàng. Mở bằng trình duyệt trên máy tính, hoặc cài lên màn hình chính điện thoại Android và iPhone.
+
+- `docs/`: giao diện, đưa lên GitHub Pages.
+- `apps-script/`: máy chủ, chạy trong Google Apps Script, đọc và ghi Google Sheet.
+- `thu/`: bản chạy thử và kiểm thử với dữ liệu hư cấu.
+
+**Không đưa vào kho này:** dữ liệu khách, giá, mật khẩu, mã file Google Sheet. Kho công khai thì ai cũng đọc được.
+
+## Cài đặt lần đầu
+
+Làm bằng tài khoản Google sở hữu các file Sheet.
+
+### 1. Tạo Client ID để đăng nhập bằng Google
+1. Mở https://console.cloud.google.com, tạo dự án "PEFSO App".
+2. Vào Google Auth Platform, điền tên app và email hỗ trợ. Nếu có lựa chọn **Internal** thì chọn, để chỉ tài khoản công ty đăng nhập được.
+3. Vào Clients, tạo client loại **Web application**. Ở **Authorized redirect URIs** nhập đúng địa chỉ app, có tên kho và dấu `/` ở cuối, ví dụ `https://pefso-tm.github.io/ten-kho/`. Sai một ký tự là Google từ chối.
+4. Chép Client ID. Không cần Client secret.
+
+### 2. Tạo máy chủ Apps Script
+1. Mở https://script.google.com, tạo dự án mới "PEFSO App".
+2. Dán `apps-script/Code.gs` vào file Code.gs.
+3. Trong Project Settings, bật hiển thị `appsscript.json`, rồi dán nội dung file cùng tên.
+4. Trong Project Settings, phần Script Properties, thêm:
+
+| Tên | Giá trị |
+|---|---|
+| `SHEET_KH` | mã file Customers |
+| `SHEET_SP` | mã file Product Master |
+| `SHEET_GD` | mã file Giao dịch |
+| `CLIENT_ID` | Client ID ở bước 1 |
+
+5. Chọn hàm `caiDat`, bấm Run và cấp quyền. Hàm này tạo file `PEFSO_App_Cau_hinh`, thêm ba cột `Hiệu lực (ngày)`, `Duyệt giá`, `Ngày duyệt` vào cuối tab `Don-ban-hang` nếu chưa có, rồi in số dòng đọc được.
+6. Bấm Deploy, New deployment, Web app. Execute as: **Me**. Who has access: **Anyone**. Chép địa chỉ kết thúc bằng `/exec`.
+
+"Anyone" cho phép trình duyệt gọi tới máy chủ. Máy chủ vẫn từ chối mọi yêu cầu không có phiên đăng nhập hợp lệ. Nếu không thấy lựa chọn "Anyone", quản trị viên Google Workspace đang chặn.
+
+### 3. Bật trang web
+1. Điền `API_URL` và `CLIENT_ID` vào `docs/config.js`.
+2. Trong kho GitHub: Settings, Pages, Deploy from a branch, nhánh `main`, thư mục `/docs`.
+
+### 4. Cấp quyền cho nhân viên
+Trong file `PEFSO_App_Cau_hinh`, tab `Nguoi_dung`, thêm mỗi người một dòng: email, tên, vai trò (`CEO`, `SALES`, `KETOAN`, `SANXUAT`), trạng thái `Đang dùng`. Đổi thành `Ngừng` là người đó mất quyền ngay. **Không chia sẻ file này cho nhân viên.**
+
+Nhân viên không cần quyền vào các file Sheet gốc. Nếu họ đang có quyền, họ vẫn mở thẳng được file và thấy cả cột giá, nên cần gỡ quyền đó.
+
+## Cài app lên điện thoại
+
+- **Android:** mở địa chỉ app bằng Chrome, bấm "Cài app vào điện thoại" trên màn hình đăng nhập, hoặc nút ba chấm rồi "Cài đặt ứng dụng".
+- **iPhone, iPad:** mở bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".
+- **Link gửi qua Zalo, Facebook:** phải chọn "Mở bằng trình duyệt" trước. Google không cho đăng nhập trong trình duyệt của các app đó.
+
+Mỗi máy đăng nhập một lần dùng được 7 ngày. App cần mạng để xem và lưu dữ liệu; điện thoại không giữ dữ liệu khách hay giá.
+
+## Duyệt giá
+
+Sales lưu báo giá, CEO bấm "Duyệt giá", sau đó mới tải PDF và gửi khách được. Sửa báo giá đã duyệt thì phải duyệt lại. Hiệu lực mặc định 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá.
+
+## Mã sản phẩm
+
+Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `BM`. Máy chủ từ chối mã sai đầu.
+
+## Dữ liệu được lưu ở đâu
+
+| Việc trong app | Ghi vào |
+|---|---|
+| Lưu báo giá, đơn | file Giao dịch, tab `Don-ban-hang` và `Don-ban-hang-dong` |
+| Thêm, sửa khách | file Customers, tab `Khach_hang` và `KH_theo_dong_hang` |
+| Thêm sản phẩm | file Product Master, tab `Product Master`, trạng thái `Draft` |
+
+File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút, app không lưu bản sao. Địa chỉ, điện thoại và ghi chú chung in trên báo giá nằm ở tab `Cong_ty` của file `PEFSO_App_Cau_hinh`.
+
+## Quyền trong bản 1
+
+| Việc | CEO | Sales | Kế toán | Sản xuất |
+|---|---|---|---|---|
+| Xem khách | có | có | có | tên, thị trường |
+| Thêm, sửa khách | có | có | | |
+| Thêm sản phẩm mới (bản nháp, chờ duyệt) | có | có | | |
+| Xem giá bán, tổng tiền | có | có | có | |
+| Lập, sửa báo giá | có | có | | |
+| Duyệt giá | có | | | |
+| Tải, gửi báo giá PDF (chỉ sau khi CEO duyệt) | có | có | có | |
+| Chốt đơn | có | | | |
+| Đang sản xuất, Đã đóng gói | có | | | có |
+| Đã xuất giao | có | có | | có |
+| Đã thu tiền, Đóng | có | | có | |
+| Đưa đơn về bước trước | có | | | |
+
+## Khi cập nhật
+- Sửa giao diện: đẩy lên GitHub là xong.
+- Sửa `Code.gs`: dán lại, rồi Deploy, Manage deployments, sửa bản đang dùng, chọn **New version**. Địa chỉ `/exec` giữ nguyên. Chỉ lưu mà không tạo phiên bản mới thì app vẫn chạy mã cũ.
+- Khi thêm hoặc đổi tên file giao diện, tăng số ở `KHO` trong `docs/sw.js`.
+- Không đổi tên cột ở dòng 1 của các file Sheet. App tìm cột theo tên và sẽ báo thiếu cột.
+
+## Chạy thử
+```
+node thu/kiem-thu.js
+python3 thu/dung-ban-thu.py   # tạo thu/ban-thu.html
+```

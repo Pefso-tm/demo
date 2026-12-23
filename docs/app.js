@@ -1,0 +1,357 @@
+/* PEFSO App: giao diện. Không chứa dữ liệu; mọi số liệu lấy từ máy chủ sau khi đăng nhập. */
+(function () {
+  'use strict';
+  var CH = window.PEFSO_CAU_HINH || {}, goc = document.getElementById('app'), D = null, dangLuu = false, chuaLuu = false;
+  var KHOA = 'pefso_phien';
+
+  /* ----- Tiện ích ----- */
+  function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function $(s, n) { return (n || document).querySelector(s); }
+  function $$(s, n) { return Array.prototype.slice.call((n || document).querySelectorAll(s)); }
+  function tim(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); }
+  function so(n, le) { return n === '' || n == null ? '' : Number(n).toLocaleString('vi-VN', { maximumFractionDigits: le == null ? 4 : le }); }
+  function tien(n, t) { return n === '' || n == null ? '' : Number(n).toLocaleString('vi-VN', { minimumFractionDigits: t === 'VND' ? 0 : 2, maximumFractionDigits: t === 'VND' ? 0 : 2 }) + ' ' + (t || ''); }
+  function ngay(s) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s); return m ? m[3] + '/' + m[2] + '/' + m[1] : h(s); }
+  function cachNgay(s) { return /^\d{4}-\d\d-\d\d$/.test(s) ? Math.round((Date.parse(s) - Date.parse(D.homNay)) / 864e5) : null; }
+  function lienKet(u) { return /^https:\/\//.test(u) ? u : ''; }
+  function luaChon(ds, chon, trong) { if (chon && !ds.some(function (x) { return (Array.isArray(x) ? x[0] : x) === chon; })) ds = ds.concat([chon]); return (trong == null ? '' : '<option value="">' + h(trong) + '</option>') + ds.map(function (x) { var v = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return '<option value="' + h(v) + '"' + (v === chon ? ' selected' : '') + '>' + h(t) + '</option>'; }).join(''); }
+  var hen; function bao(t, laLoi) { var b = $('#thongbao'); b.innerHTML = '<div' + (laLoi ? ' class="loi"' : '') + '>' + h(t) + '</div>'; clearTimeout(hen); hen = setTimeout(function () { b.innerHTML = ''; }, laLoi ? 8000 : 3500); }
+  function phien(v) { try { if (v === undefined) return localStorage.getItem(KHOA) || ''; if (v) localStorage.setItem(KHOA, v); else localStorage.removeItem(KHOA); } catch (e) { if (v !== undefined) phien.tam = v; return phien.tam || ''; } }
+  function coVaiTro() { return Array.prototype.indexOf.call(arguments, D.nguoi.vaiTro) >= 0; }
+
+  /* ----- Gọi máy chủ ----- */
+  function goi(action, data, them) {
+    var than = JSON.stringify(Object.assign({ action: action, token: phien(), data: data || {} }, them));
+    var p = window.PEFSO_MAY_CHU_THU ? window.PEFSO_MAY_CHU_THU(than) : fetch(CH.API_URL, { method: 'POST', body: than, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' }).then(function (r) { return r.text(); });
+    return p.then(function (t) {
+      var o; try { o = JSON.parse(t); } catch (e) { throw new Error('Máy chủ trả về nội dung lạ. Hãy kiểm tra lần triển khai Apps Script.'); }
+      if (o.ok) return o.data;
+      var l = new Error(o.loi); l.ma = o.ma; l.trung = o.trung; throw l;
+    }, function () { throw new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.'); });
+  }
+  function xuLyLoi(e) { if (e.ma === 'HET_PHIEN') { phien(''); D = null; manDangNhap(e.message); } else bao(e.message, true); }
+  function luu(nut, action, data, xong, hong) {
+    if (dangLuu) return; dangLuu = true; var chuCu = nut.textContent; nut.disabled = true; nut.textContent = 'Đang lưu…';
+    goi(action, data).then(function (r) { dangLuu = false; chuaLuu = false; xong(r); }, function (e) { dangLuu = false; nut.disabled = false; nut.textContent = chuCu; if (hong && e.ma !== 'HET_PHIEN') hong(e); else xuLyLoi(e); });
+  }
+
+  /* ----- Đăng nhập ----- */
+  function manDangNhap(thongBao) {
+    $$('dialog').forEach(function (d) { d.close(); }); ngan = [];
+    goc.innerHTML = '<div class="vao dan"><div class="the"><img src="logo.png" alt="PEFSO"><h1>Quản trị Pefso</h1><p>Đăng nhập bằng tài khoản Google công ty.</p>' + (thongBao ? '<div class="bao">' + h(thongBao) + '</div>' : '') + '<div id="nutgoogle"></div>' + (daCai() ? '' : '<button type="button" class="chu" id="cai0">Cài app vào điện thoại</button>') + '</div></div>';
+    if ($('#cai0')) $('#cai0').onclick = caiApp;
+    if (window.PEFSO_MAY_CHU_THU) { window.PEFSO_DANG_NHAP_THU($('#nutgoogle'), vao); return; }
+    if (!CH.API_URL || !CH.CLIENT_ID) { $('#nutgoogle').innerHTML = '<div class="bao">App chưa được cài đặt: thiếu địa chỉ máy chủ hoặc Client ID trong config.js.</div>'; return; }
+    if (trongAppKhac()) { $('#nutgoogle').innerHTML = '<div class="bao">Trang đang mở bên trong ' + trongAppKhac() + ' nên không đăng nhập và cài app được. Bấm nút ba chấm ở góc màn hình, chọn <b>Mở bằng trình duyệt</b>.</div>'; return; }
+    $('#nutgoogle').innerHTML = '<button class="nut chinh" id="gg">Đăng nhập bằng Google</button>'; $('#gg').onclick = sangGoogle;
+  }
+  /* Chuyển cả trang sang Google rồi quay lại, không dùng cửa sổ bật lên: app cài trên iPhone hay chặn cửa sổ bật lên. */
+  function diaChiApp() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+  function ngau() { return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(24)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function sangGoogle() {
+    var g = { state: ngau(), nonce: ngau() }; try { localStorage.setItem('pefso_dn', JSON.stringify(g)); } catch (e) { bao('Trình duyệt đang chặn lưu trữ nên không đăng nhập được. Hãy tắt chế độ ẩn danh.', true); return; }
+    var q = { client_id: CH.CLIENT_ID, redirect_uri: diaChiApp(), response_type: 'id_token', scope: 'openid email', prompt: 'select_account', state: g.state, nonce: g.nonce };
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&'));
+  }
+  function tuGoogleVe() { // trả về true nếu trang vừa quay lại từ Google
+    if (!/^#(?!\/)(.*&)?(id_token|error)=/.test(location.hash)) return false;
+    var q = new URLSearchParams(location.hash.slice(1)), g = {}, nonce; history.replaceState(null, '', diaChiApp()); hashCu = '';
+    try { g = JSON.parse(localStorage.getItem('pefso_dn')) || {}; localStorage.removeItem('pefso_dn'); nonce = JSON.parse(atob(q.get('id_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).nonce; } catch (e) { /* kiểm tra ngay dưới */ }
+    manDangNhap(q.get('error') ? 'Google chưa cho đăng nhập (' + q.get('error') + '). Hãy thử lại.' : !g.state || g.state !== q.get('state') || !nonce || g.nonce !== nonce ? 'Lần đăng nhập này không khớp. Hãy bấm đăng nhập lại.' : '');
+    if (!$('.vao .bao')) vao(q.get('id_token'));
+    return true;
+  }
+
+  /* ----- Cài app lên màn hình chính ----- */
+  var loiMoiCai = null, UA = navigator.userAgent, laIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  function trongAppKhac() { var m = /Zalo|FBAN|FBAV|Messenger|Instagram|Line\//.exec(UA); return m ? { FBAN: 'Facebook', FBAV: 'Facebook', 'Line/': 'Line' }[m[0]] || m[0] : ''; }
+  function daCai() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); loiMoiCai = e; });
+  window.addEventListener('appinstalled', function () { loiMoiCai = null; bao('Đã cài app PEFSO.'); if (D) ve(); });
+  function caiApp() {
+    if (loiMoiCai) { var l = loiMoiCai; loiMoiCai = null; l.prompt(); return; }
+    var CHIA = '<svg viewBox="0 0 24 24" class="ic"><path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+    var ios = '<h3>iPhone, iPad</h3><ol><li>Mở app bằng <b>Safari</b>.</li><li>Bấm nút Chia sẻ ' + CHIA + '.</li><li>Chọn <b>Thêm vào MH chính</b>, rồi bấm <b>Thêm</b>.</li></ol>', an = '<h3>Android</h3><ol><li>Mở app bằng <b>Chrome</b>.</li><li>Bấm nút ba chấm ở góc trên.</li><li>Chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.</li></ol>';
+    hopThoai('<h2>Cài app vào điện thoại</h2>' + (window.PEFSO_MAY_CHU_THU ? '<p class="bao nhe">Trang dùng thử này không cài được. Các bước dưới đây dùng cho app thật.</p>' : '') + (laIOS ? ios : /Android/.test(UA) ? an : an + ios));
+  }
+  function hopThoai(trong) { var d = document.createElement('dialog'); d.innerHTML = trong + '<div class="cuoi"><button class="nut" data-dong>Đóng</button></div>'; d.onclose = function () { d.remove(); }; $('[data-dong]', d).onclick = function () { d.close(); }; document.body.appendChild(d); d.showModal(); return d; }
+  function vao(credential) {
+    $('#nutgoogle').textContent = 'Đang đăng nhập…';
+    goi('dangNhap', null, { credential: credential }).then(function (r) { phien(r.token); tai(); }, function (e) { manDangNhap(e.message); });
+  }
+  function tai(giuTrang) {
+    if (!giuTrang) goc.innerHTML = '<div class="vao dan"><div class="the"><img src="logo.png" alt="PEFSO"><p>Đang tải dữ liệu…</p></div></div>';
+    return goi('taiDuLieu').then(function (d) { D = d; ve(); if (giuTrang) bao('Đã tải dữ liệu mới nhất.'); }, function (e) {
+      if (e.ma === 'HET_PHIEN' || e.ma === 'KHONG_CO_QUYEN') { phien(''); D = null; manDangNhap(e.message); }
+      else if (giuTrang) bao(e.message, true);
+      else { goc.innerHTML = '<div class="vao dan"><div class="the"><h1>Chưa tải được dữ liệu</h1><p>' + h(e.message) + '</p><button class="nut chinh" id="lai">Thử lại</button></div></div>'; $('#lai').onclick = function () { tai(); }; }
+    });
+  }
+
+  /* ----- Khung và điều hướng ----- */
+  var MUC = [['', 'Tổng quan', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'], ['don', 'Đơn hàng', 'M8 4H5v17h14V4h-3M8 2.5h8V6H8zM8.5 11h7M8.5 15.5h7'], ['khach', 'Khách hàng', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7s7 3 7 7M16 3.3a4 4 0 0 1 0 7.4M18.5 14.6c2.2 1.1 3.5 3.4 3.5 6.4'], ['sanpham', 'Sản phẩm', 'M3 10h18l-2 11H5zM7 10c0-4 2-7 5-7s5 3 5 7M9 14v3.5M12 14v3.5M15 14v3.5']];
+  function duong() { return location.hash.replace(/^#\/?/, '').split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }); }
+  function di(p) { if (location.hash === '#/' + p) ve(); else location.hash = '#/' + p; }
+  /* Nút quay lại: nhớ các trang vừa xem (bỏ qua trang nhập liệu) và vị trí cuộn của từng trang. */
+  var ngan = [], cuon = {}, dangLui = false;
+  function trangNhap(p) { return p[1] === 'moi' || p[2] === 'sua' || p[2] === 'nhucau'; }
+  function cha() { var p = duong(); return p.length > 2 ? '#/' + p[0] + '/' + encodeURIComponent(p[1]) : '#/' + p[0]; }
+  function truocDo() { for (var i = ngan.length - 1; i >= 0; i--) if (ngan[i] !== location.hash) return ngan[i]; return cha(); }
+  function lui() { var toi = truocDo(); dangLui = true; location.hash = toi; }
+  function nutLui() { var p = truocDo().replace(/^#\/?/, '').split('/'), t = p[1] ? (p[0] === 'khach' ? tenKhach(decodeURIComponent(p[1])) : decodeURIComponent(p[1])) : (MUC.filter(function (m) { return m[0] === p[0]; })[0] || MUC[0])[1]; return '<button type="button" class="lui" data-lui><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>Quay lại ' + h(t) + '</span></button>'; }
+  function ve() {
+    if (!D) return; chuaLuu = false; var p = duong(), hash = location.hash || '#/', o;
+    if (!p[1]) ngan = [hash]; else if (!trangNhap(p)) { o = ngan.indexOf(hash); if (o >= 0) ngan.length = o + 1; else ngan.push(hash); }
+    var chuCai = String(D.nguoi.ten).replace(/\(.*/, '').trim().split(/\s+/).pop().charAt(0).toUpperCase();
+    goc.innerHTML = '<div class="khung"><nav class="ben dan" aria-label="Menu chính"><img src="logo-trang.png" alt="PEFSO">' + MUC.map(function (m) { return '<a href="#/' + m[0] + '"' + (p[0] === m[0] ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="' + m[2] + '"/></svg><span>' + m[1] + '</span></a>'; }).join('') + '</nav><div class="phan"><div class="thanh">' + (p[1] ? nutLui() : '<img src="logo-trang.png" alt="PEFSO">') + '<button type="button" class="toi" aria-label="Tài khoản của ' + h(D.nguoi.ten) + '"><span>' + h(D.nguoi.ten) + '<small>' + h(D.nguoi.tenVaiTro) + '</small></span><i>' + h(chuCai) + '</i></button></div><main id="chinh" tabindex="-1"></main></div></div>';
+    $('.toi').onclick = taiKhoan;
+    ({ '': tongQuan, don: p[1] === 'moi' ? suaDon : p[2] === 'sua' ? suaDon : p[1] ? p[2] === 'baogia' ? xemBaoGia : xemDon : dsDon, khach: p[1] === 'moi' ? suaKhach : p[2] === 'sua' ? suaKhach : p[2] === 'nhucau' ? suaDong : p[1] ? xemKhach : dsKhach, sanpham: p[1] === 'moi' ? suaSP : p[1] ? xemSP : dsSP }[p[0]] || tongQuan)($('#chinh'), p[1], p[2] === 'nhucau' ? p[3] : undefined);
+    $$('[data-lui]').forEach(function (b) { b.onclick = lui; });
+    window.scrollTo(0, dangLui ? cuon[hash] || 0 : 0); dangLui = false;
+  }
+  function taiKhoan() {
+    var d = hopThoai('<h2>' + h(D.nguoi.ten) + '</h2><p class="dem">' + h(D.nguoi.tenVaiTro) + ', ' + h(D.nguoi.email) + '</p><div class="doc"><button class="nut" id="tk1">Tải lại dữ liệu</button>' + (daCai() ? '' : '<button class="nut" id="tk2">Cài app vào điện thoại</button>') + '<button class="nut" id="tk3">Đăng xuất</button></div>');
+    function sau(f) { return function () { d.close(); f(); }; }
+    $('#tk1').onclick = sau(function () { if (chuaLuu) bao('Hãy lưu hoặc hủy phần đang nhập trước khi tải lại.', true); else tai(true); }); if ($('#tk2')) $('#tk2').onclick = sau(caiApp);
+    $('#tk3').onclick = sau(function () { if (chuaLuu) hoi('Bạn chưa lưu phần đang nhập.', 'Bỏ và đăng xuất', ra); else ra(); });
+  }
+  function ra() { goi('dangXuat').catch(function () {}); phien(''); D = null; chuaLuu = false; location.hash = ''; manDangNhap(); }
+  function dau(ten, nut) { return '<div class="dau"><h1>' + h(ten) + '</h1><div>' + (nut || '') + '</div></div>'; }
+  function khongThay(m, ve2) { m.innerHTML = dau('Không tìm thấy') + '<p>Mục này không có hoặc đã bị xóa.</p><a class="nut" href="#/' + ve2 + '">Quay lại danh sách</a>'; }
+  function hoi(t, nut, dongY) {
+    var d = document.createElement('dialog'); d.innerHTML = '<p>' + h(t) + '</p><div class="cuoi"><button class="nut chinh">' + h(nut) + '</button><button class="nut">Quay lại</button></div>';
+    var b = $$('button', d); b[0].onclick = function () { d.close(); dongY(); }; b[1].onclick = function () { d.close(); }; d.onclose = function () { d.remove(); };
+    document.body.appendChild(d); d.showModal();
+  }
+  var hashCu = location.hash, boQua = false;
+  window.addEventListener('hashchange', function () {
+    if (boQua) { boQua = false; return; }
+    if (chuaLuu) { var toi = location.hash; dangLui = false; boQua = true; location.hash = hashCu; hoi('Bạn chưa lưu phần đang nhập.', 'Bỏ và rời trang', function () { chuaLuu = false; location.hash = toi; }); return; }
+    hashCu = location.hash; ve();
+  });
+  window.addEventListener('scroll', function () { if (D && location.hash === hashCu) cuon[location.hash || '#/'] = window.scrollY; }, { passive: true });
+  window.addEventListener('beforeunload', function (e) { if (chuaLuu) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ----- Tra cứu ----- */
+  function khach(ma) { return D.khach.filter(function (k) { return k.Ma_KH === ma; })[0]; }
+  function tenKhach(ma) { var k = khach(ma); return k ? k.Ten_cong_ty : ma; }
+  function sp(ma) { return D.sanPham.filter(function (s) { return s.SKU === ma; })[0]; }
+  function don(ma) { return D.don.filter(function (x) { return x['Số'] === ma; })[0]; }
+  function dongCua(ma) { return D.donDong.filter(function (x) { return x['Số đơn'] === ma; }); }
+  function nhuCau(ma) { return D.khachDong.filter(function (x) { return x.Ma_KH === ma; }); }
+  var BAC = ['Đã mua', 'Đã đặt đơn', 'Mẫu', 'Hỏi hàng'];
+  function trangThaiKH(ma) { var t = nhuCau(ma).map(function (x) { return x.Trang_thai; }); return BAC.filter(function (b) { return t.indexOf(b) >= 0; })[0] || t[0] || ''; }
+  function choDuyet(x) { return x['Trạng thái'] === 'Báo giá' && x['Duyệt giá'] === ''; }
+  function daDuyet(x) { return x['Trạng thái'] === 'Báo giá' && !!x['Duyệt giá']; }
+  function nhanTT(x) { return choDuyet(x) ? '<span class="nhan lam">Chờ duyệt giá</span>' : daDuyet(x) ? '<span class="nhan tot">Đã duyệt giá</span>' : nhanDon(x['Trạng thái']); }
+  function nhanDon(t) { return '<span class="nhan ' + (t === 'Đã thu tiền' || t === 'Đóng' ? 'tot' : t === 'Báo giá' ? '' : 'lam') + '">' + h(t) + '</span>'; }
+  function nhanKH(t) { return t ? '<span class="nhan ' + (t === 'Đã mua' ? 'tot' : t === 'Mẫu' || t === 'Đã đặt đơn' ? 'lam' : '') + '">' + h(t) + '</span>' : ''; }
+  function chuaGiao(x) { return ['Đã chốt', 'Đang sản xuất', 'Đã đóng gói'].indexOf(x['Trạng thái']) >= 0; }
+  function hanDon(x) { if (!x['Ngày giao dự kiến']) return ''; var n = cachNgay(x['Ngày giao dự kiến']), t = 'Giao ' + ngay(x['Ngày giao dự kiến']); return chuaGiao(x) && n < 0 ? '<span class="tre">' + t + ', trễ ' + -n + ' ngày</span>' : t; }
+  function dsDonHtml(ds) { return '<ul class="ds">' + ds.map(dongDon).join('') + '</ul>'; }
+  function dongDon(x) { return '<li><a href="#/don/' + encodeURIComponent(x['Số']) + '"><b>' + h(tenKhach(x['Mã KH'])) + '</b><span class="phai">' + nhanTT(x) + '</span><small>' + h(x['Số']) + (x['Ngày giao dự kiến'] ? ', ' + hanDon(x) : '') + '</small><small class="phai">' + (x['Tổng tiền'] === undefined ? '' : tien(x['Tổng tiền'], x['Tiền tệ'])) + '</small></a></li>'; }
+  function moiNhat(a, b) { return a['Số'] < b['Số'] ? 1 : -1; }
+
+  /* ----- Tổng quan ----- */
+  function tongQuan(m) {
+    var dem = {}; D.don.forEach(function (x) { dem[x['Trạng thái']] = (dem[x['Trạng thái']] || 0) + 1; });
+    var gan = D.don.filter(function (x) { var n = cachNgay(x['Ngày giao dự kiến']); return chuaGiao(x) && n !== null && n <= 14; }).sort(function (a, b) { return a['Ngày giao dự kiến'] < b['Ngày giao dự kiến'] ? -1 : 1; });
+    var henKH = D.khachDong.filter(function (x) { var n = cachNgay(x.Ngay_hen); return n !== null && n <= 7; }).sort(function (a, b) { return a.Ngay_hen < b.Ngay_hen ? -1 : 1; });
+    var cho = D.don.filter(choDuyet), xong = D.don.filter(daDuyet), ban = coVaiTro('CEO', 'SALES');
+    m.innerHTML = dau('Tổng quan', ban ? '<a class="nut chinh" href="#/don/moi">Tạo báo giá</a>' : '') +
+      (ban && cho.length ? '<section class="noibat"><h2>' + (coVaiTro('CEO') ? cho.length + ' báo giá chờ anh duyệt' : cho.length + ' báo giá đang chờ CEO duyệt') + '</h2>' + dsDonHtml(cho) + '</section>' : '') +
+      (ban && xong.length ? '<h2>Đã duyệt giá, gửi khách được</h2>' + dsDonHtml(xong) : '') +
+      '<h2>Đơn hàng theo từng bước</h2><div class="o">' + D.danhMuc.trangThaiDon.slice(0, 6).map(function (t) { return '<a href="#/don" data-tt="' + h(t) + '"' + (dem[t] ? '' : ' class="khong"') + '><strong>' + (dem[t] || 0) + '</strong><span>' + h(t) + '</span></a>'; }).join('') + '</div>' +
+      '<h2>Cần giao trong 14 ngày hoặc đã trễ</h2>' + (gan.length ? dsDonHtml(gan) : '<p class="trong">Không có đơn nào cần giao gấp.</p>') +
+      (D.khachDong.length ? '<h2>Khách cần liên hệ trong 7 ngày</h2>' + (henKH.length ? '<ul class="ds">' + henKH.map(function (x) { return '<li><a href="#/khach/' + encodeURIComponent(x.Ma_KH) + '"><b>' + h(tenKhach(x.Ma_KH)) + '</b><span class="phai">' + ngay(x.Ngay_hen) + '</span><small>' + h(x.Viec_tiep_theo) + '</small></a></li>'; }).join('') + '</ul>' : '<p class="trong">Chưa có lịch hẹn. Đặt ngày hẹn trong trang của từng khách.</p>') : '');
+    $$('[data-tt]').forEach(function (a) { a.onclick = function () { L.don = { q: '', tt: a.dataset.tt }; }; });
+  }
+
+  /* ----- Danh sách có tìm kiếm ----- */
+  var L = { don: { q: '', tt: '' }, khach: { q: '', dong: '', tt: '' }, sp: { q: '', nhom: '' } };
+  function danhSach(m, l, loc, tatCa, dongHtml, donVi) {
+    function hien() {
+      var q = tim(l.q).split(/\s+/).filter(Boolean), kq = tatCa.filter(function (x) { return q.every(function (t) { return x.t.indexOf(t) >= 0; }) && loc(x.o); }); if (l.q0 !== JSON.stringify([l.q, l.tt, l.dong, l.nhom])) { l.q0 = JSON.stringify([l.q, l.tt, l.dong, l.nhom]); l.toi = 100; }
+      function trang() {
+        $('#kq').innerHTML = '<p class="dem">' + so(kq.length) + ' ' + donVi + '</p>' + (kq.length ? '<ul class="ds">' + kq.slice(0, l.toi).map(function (x) { return dongHtml(x.o); }).join('') + '</ul>' : '<p class="trong">Không có kết quả phù hợp. Thử từ khóa ngắn hơn.</p>') + (kq.length > l.toi ? '<div class="cuoi"><button class="nut" id="them">Xem thêm ' + Math.min(100, kq.length - l.toi) + '</button></div>' : '');
+        var b = $('#them'); if (b) b.onclick = function () { l.toi += 100; trang(); };
+      } trang();
+    }
+    $$('[data-l]', m).forEach(function (i) { i.value = l[i.dataset.l]; i.oninput = function () { l[i.dataset.l] = i.value; hien(); }; }); hien();
+  }
+  function oTim(goiY) { return '<input type="search" data-l="q" placeholder="' + goiY + '" aria-label="' + goiY + '">'; }
+
+  /* ----- Khách hàng ----- */
+  function dsKhach(m) {
+    var sua = coVaiTro('CEO', 'SALES'), gon = !D.khachDong.length;
+    m.innerHTML = dau('Khách hàng', sua ? '<a class="nut chinh" href="#/khach/moi">Thêm khách</a>' : '') + '<div class="loc">' + oTim('Tìm tên, mã, người liên hệ, email') + (gon ? '' : '<select data-l="dong" aria-label="Dòng sản phẩm">' + luaChon(D.danhMuc.dongSP, '', 'Mọi dòng hàng') + '</select><select data-l="tt" aria-label="Trạng thái">' + luaChon(D.danhMuc.trangThaiKH, '', 'Mọi trạng thái') + '</select>') + '</div><div id="kq"></div>';
+    if (gon) { L.khach.dong = ''; L.khach.tt = ''; }
+    danhSach(m, L.khach, function (k) { return (!L.khach.dong || nhuCau(k.Ma_KH).some(function (x) { return x.Dong_san_pham === L.khach.dong; })) && (!L.khach.tt || trangThaiKH(k.Ma_KH) === L.khach.tt); },
+      D.khach.map(function (k) { return { o: k, t: tim([k.Ma_KH, k.Ma_cu, k.Ten_cong_ty, k.Nguoi_lien_he, k.Email, k.Email_khac, k.Thi_truong, k.Dien_thoai].join(' ')) }; }),
+      function (k) { return '<li><a href="#/khach/' + encodeURIComponent(k.Ma_KH) + '"><b>' + h(k.Ten_cong_ty) + '</b><span class="phai">' + nhanKH(trangThaiKH(k.Ma_KH)) + '</span><small>' + h([k.Ma_KH, k.Thi_truong, nhuCau(k.Ma_KH).map(function (x) { return x.Dong_san_pham; }).join(', ')].filter(Boolean).join(', ')) + '</small></a></li>'; }, 'khách');
+  }
+  function muc(ten, v) { return v === '' || v == null ? '' : '<dt>' + h(ten) + '</dt><dd>' + v + '</dd>'; }
+  function xemKhach(m, ma) {
+    var k = khach(ma); if (!k) return khongThay(m, 'khach');
+    var sua = coVaiTro('CEO', 'SALES'), dons = D.don.filter(function (x) { return x['Mã KH'] === ma; }).sort(moiNhat), con = D.danhMuc.dongSP.filter(function (d) { return !nhuCau(ma).some(function (x) { return x.Dong_san_pham === d; }); });
+    var emails = [k.Email].concat(String(k.Email_khac || '').split(/[;,\s]+/)).filter(function (e) { return /^[^\s@"<>]+@[^\s@"<>]+$/.test(e || ''); });
+    m.innerHTML = dau(k.Ten_cong_ty, sua ? '<a class="nut" href="#/khach/' + encodeURIComponent(ma) + '/sua">Sửa</a><a class="nut chinh" href="#/don/moi" id="tao">Tạo báo giá</a>' : '') +
+      '<div class="the"><dl>' + muc('Mã khách', h(k.Ma_KH) + (k.Ma_cu ? ' (mã cũ ' + h(k.Ma_cu) + ')' : '')) + muc('Người liên hệ', h(k.Nguoi_lien_he)) + muc('Thị trường', h(k.Thi_truong)) + muc('Email', emails.map(function (e) { return '<a href="mailto:' + h(e) + '">' + h(e) + '</a>'; }).join('<br>')) + muc('Điện thoại', h(k.Dien_thoai)) + muc('WhatsApp', lienKet(k.Link_WhatsApp) ? '<a href="' + h(k.Link_WhatsApp) + '" target="_blank" rel="noopener noreferrer">' + h(k.WhatsApp || 'Mở cuộc trò chuyện') + '</a>' : h(k.WhatsApp)) + muc('Vai trò', h(k.Vai_tro)) + muc('Ưu tiên', h(k.Muc_uu_tien)) + muc('Phụ trách', h(k.Nguoi_phu_trach)) + muc('Ghi chú', h(k.Ghi_chu)) + '</dl></div>' +
+      nhuCau(ma).map(function (x, i) { return '<section class="the" data-i="' + i + '"><div class="dau"><h2 style="margin:0">' + h(x.Dong_san_pham) + ' ' + nhanKH(x.Trang_thai) + '</h2><div>' + (sua ? '<button class="nut nho" data-suadong="' + h(x.Dong_san_pham) + '">Cập nhật</button>' : '') + '</div></div><dl>' + muc('Việc tiếp theo', h(x.Viec_tiep_theo)) + muc('Ngày hẹn', ngay(x.Ngay_hen)) + muc('Sản phẩm', h(x.San_pham)) + muc('Số lượng', h(x.So_luong)) + muc('Lịch sử', h(x.Lich_su_giao_dich)) + '</dl></section>'; }).join('') +
+      (sua && con.length ? '<div class="cuoi" style="margin:0 0 20px">' + con.map(function (d) { return '<button class="nut nho" data-suadong="' + h(d) + '">Thêm nhu cầu ' + h(d) + '</button>'; }).join('') + '</div>' : '') +
+      '<h2>Đơn hàng</h2>' + (dons.length ? '<ul class="ds">' + dons.map(dongDon).join('') + '</ul>' : '<p class="trong">Chưa có đơn nào.</p>');
+    if ($('#tao')) $('#tao').onclick = function () { donMoiCho = ma; };
+    $$('[data-suadong]').forEach(function (b) { b.onclick = function () { di('khach/' + encodeURIComponent(ma) + '/nhucau/' + encodeURIComponent(b.dataset.suadong)); }; });
+  }
+  function truong(ten, nhan, v, kieu, them) { return '<label' + (kieu === 'dai' ? ' class="rong"' : '') + '>' + h(nhan) + (kieu === 'dai' ? '<textarea name="' + h(ten) + '">' + h(v) + '</textarea>' : '<input name="' + h(ten) + '" value="' + h(v) + '" ' + (kieu ? 'type="' + kieu + '" ' : '') + (them || '') + '>') + '</label>'; }
+  function layGiaTri(f) { var g = {}; $$('[name]', f).forEach(function (i) { g[i.name] = i.value; }); return g; }
+  function phanDoi(f, cu) { var g = layGiaTri(f); Object.keys(g).forEach(function (c) { if (g[c] === cu[c]) delete g[c]; }); return g; }
+  function theoDoi(f) { f.addEventListener('input', function () { chuaLuu = true; }); }
+  function thay(ds, khop, moi) { var i = ds.findIndex(khop); if (i >= 0) ds[i] = moi; else ds.push(moi); }
+  function suaDong(m, ma, dong) {
+    if (!khach(ma) || D.danhMuc.dongSP.indexOf(dong) < 0) return khongThay(m, 'khach'); if (!coVaiTro('CEO', 'SALES')) return di('khach');
+    var x = nhuCau(ma).filter(function (y) { return y.Dong_san_pham === dong; })[0] || { Trang_thai: 'Hỏi hàng' };
+    m.innerHTML = dau(tenKhach(ma) + ': ' + dong) + '<form class="the"><div class="luoi"><label>Trạng thái<select name="Trang_thai">' + luaChon(D.danhMuc.trangThaiKH, x.Trang_thai) + '</select></label>' + truong('Ngay_hen', 'Ngày hẹn liên hệ', x.Ngay_hen, 'date') + truong('Viec_tiep_theo', 'Việc tiếp theo', x.Viec_tiep_theo, 'dai') + truong('San_pham', 'Sản phẩm quan tâm', x.San_pham) + truong('So_luong', 'Số lượng', x.So_luong) + truong('Lich_su_giao_dich', 'Lịch sử giao dịch', x.Lich_su_giao_dich, 'dai') + '</div><div class="cuoi"><button class="nut chinh">Lưu</button><button type="button" class="nut" id="huy">Hủy</button></div></form>';
+    var f = $('form', m), dau0 = layGiaTri(f); theoDoi(f); $('#huy').onclick = function () { chuaLuu = false; di('khach/' + encodeURIComponent(ma)); };
+    f.onsubmit = function (e) { e.preventDefault(); luu($('.chinh', f), 'luuKhachDong', { ma: ma, dongSP: dong, v: x._v, giaTri: phanDoi(f, dau0) }, function (r) { thay(D.khachDong, function (y) { return y.Ma_KH === ma && y.Dong_san_pham === dong; }, r.khachDong); di('khach/' + encodeURIComponent(ma)); bao('Đã lưu.'); }); };
+  }
+  function suaKhach(m, ma) {
+    var moi = ma === 'moi', k = moi ? {} : khach(ma); if (!k) return khongThay(m, 'khach'); if (!coVaiTro('CEO', 'SALES')) return di('khach');
+    m.innerHTML = dau(moi ? 'Thêm khách' : 'Sửa ' + k.Ten_cong_ty) + '<form class="the"><div class="luoi">' + truong('Ten_cong_ty', 'Tên công ty (bắt buộc)', k.Ten_cong_ty, '', 'required') + (moi ? '<label>Quan tâm dòng hàng (bắt buộc)<select id="dsp" required>' + luaChon(D.danhMuc.dongSP, '', 'Chọn') + '</select></label>' : '') + truong('Nguoi_lien_he', 'Người liên hệ', k.Nguoi_lien_he) + truong('Thi_truong', 'Thị trường', k.Thi_truong) + truong('Email', 'Email chính', k.Email, 'email') + truong('Email_khac', 'Email khác', k.Email_khac) + truong('Dien_thoai', 'Điện thoại', k.Dien_thoai, 'tel') + truong('WhatsApp', 'WhatsApp', k.WhatsApp, 'tel') + truong('Vai_tro', 'Vai trò', k.Vai_tro) + '<label>Mức ưu tiên<select name="Muc_uu_tien">' + luaChon(['Cao', 'Thông thường', 'Rà soát trước'], k.Muc_uu_tien, 'Chưa đặt') + '</select></label>' + truong('Nguoi_phu_trach', 'Người phụ trách', k.Nguoi_phu_trach) + truong('Ghi_chu', 'Ghi chú', k.Ghi_chu, 'dai') + '</div><div class="cuoi"><button class="nut chinh">Lưu</button><a class="nut" href="#/khach' + (moi ? '' : '/' + encodeURIComponent(ma)) + '">Hủy</a></div></form>';
+    var f = $('form', m), dau0 = layGiaTri(f); theoDoi(f);
+    f.onsubmit = function (e) { e.preventDefault(); luu($('.chinh', f), 'luuKhach', { ma: moi ? '' : ma, v: k._v, dongSP: moi ? $('#dsp').value : '', giaTri: phanDoi(f, dau0) }, function (r) { thay(D.khach, function (x) { return x.Ma_KH === r.khach.Ma_KH; }, r.khach); if (r.khachDong) D.khachDong.push(r.khachDong); di('khach/' + r.khach.Ma_KH); bao(moi ? 'Đã thêm khách ' + r.khach.Ma_KH + '.' : 'Đã lưu.'); }); };
+  }
+
+  /* ----- Sản phẩm ----- */
+  function dsSP(m) {
+    var nhom = D.sanPham.map(function (s) { return s.Subcategory; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
+    m.innerHTML = dau('Sản phẩm', coVaiTro('CEO', 'SALES') ? '<a class="nut chinh" href="#/sanpham/moi">Thêm sản phẩm</a>' : '') + '<div class="loc">' + oTim('Tìm mã, tên, kích thước') + '<select data-l="nhom" aria-label="Nhóm hàng">' + luaChon(nhom, '', 'Mọi nhóm hàng') + '</select></div><div id="kq"></div>';
+    danhSach(m, L.sp, function (s) { return !L.sp.nhom || s.Subcategory === L.sp.nhom; }, D.sanPham.map(function (s) { return { o: s, t: tim([s.SKU, s['Product Name'], s.Dimensions, s.Material, s.Subcategory].join(' ')) }; }),
+      function (s) { return '<li><a href="#/sanpham/' + encodeURIComponent(s.SKU) + '"><b>' + h(s.SKU) + '</b><small class="phai">' + h(s.Dimensions) + '</small><small>' + h(s['Product Name']) + '</small></a></li>'; }, 'sản phẩm');
+  }
+  function xemSP(m, ma) {
+    var s = sp(ma); if (!s) return khongThay(m, 'sanpham'); var g = s['Matching SKU'];
+    m.innerHTML = dau(s.SKU) + '<div class="the"><dl>' + muc('Tên', h(s['Product Name'])) + muc('Kích thước', h(s.Dimensions)) + muc('Nhóm hàng', h(s.Subcategory)) + muc('Vật liệu', h(s.Material)) + muc('Màu', h(s.Color)) + muc('Đơn vị', h(s.Unit)) + muc('MOQ', h(s.MOQ)) + muc('Đóng gói', h(s.Packing)) + muc('Mô tả', h(s.Description)) + muc('Đi kèm', g ? '<a href="#/sanpham/' + encodeURIComponent(g) + '">' + h(g) + '</a>' : '') + muc('Trạng thái', h({ Draft: 'Bản nháp, chờ duyệt', 'Pending Approval': 'Chờ duyệt', Approved: 'Đã duyệt', Active: 'Đang bán', 'Temporarily Unavailable': 'Tạm ngừng', Discontinued: 'Ngừng bán' }[s.Status] || s.Status)) + '</dl></div><p class="dem">Muốn sửa hoặc duyệt sản phẩm, mở file Product Master.</p>';
+  }
+
+  /* Gợi ý mã theo các mã cùng loại, cùng hình đã có: BN-R + 240 + -01. Chưa có tiền lệ thì để trống. */
+  function goiYMa(g) {
+    var dem = {}, tot = ''; D.sanPham.forEach(function (s) { var m = /^([A-Z]{2}-[A-Z]+)\d*-\d{2}$/.exec(s.SKU); if (m && s.Category === g.Category && tim(s.Subcategory) === tim(g.Subcategory.trim()) && (s.Shape || '') === g.Shape) dem[m[1]] = (dem[m[1]] || 0) + 1; });
+    Object.keys(dem).forEach(function (k) { if (!tot || dem[k] > dem[tot]) tot = k; });
+    var cac = (g.Dimensions.match(/\d+(?:[.,]\d+)?/g) || []).map(function (x) { return parseFloat(x.replace(',', '.')); });
+    if (!tot && g.Category !== 'Banneton') { // que mây, tre: RT hoặc BM + chữ đầu tiếng Anh của loại + cạnh dài nhất
+      var tu = tim(g.Subcategory).toUpperCase().match(/[A-Z]+/g); if (tu) tot = D.danhMuc.dauMa[g.Category][0] + '-' + (tu.length > 1 ? tu.map(function (x) { return x[0]; }).join('') : tu[0].slice(0, 2)).slice(0, 4);
+    }
+    if (!tot || !cac.length) return ''; var c = g.Category === 'Banneton' ? cac[0] : Math.max.apply(null, cac);
+    var mm = String(Math.round(c * (/\d\s*mm\b/i.test(g.Dimensions) ? 1 : 10))); while (mm.length < 3) mm = '0' + mm;
+    for (var i = 1; i < 100; i++) { var ma = tot + mm + '-' + (i < 10 ? '0' : '') + i; if (!sp(ma)) return ma; } return '';
+  }
+  function formSP(ten) {
+    var loai = D.sanPham.map(function (s) { return s.Subcategory; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
+    return '<div class="luoi"><label>Dòng sản phẩm (bắt buộc)<select name="Category" required>' + luaChon(D.danhMuc.nhomSP, D.danhMuc.nhomSP[0]) + '</select></label><label>Loại (bắt buộc)<input name="Subcategory" list="dsloai" required autocomplete="off" placeholder="Basket, Liner…"></label><datalist id="dsloai">' + loai.map(function (x) { return '<option value="' + h(x) + '">'; }).join('') + '</datalist>' + truong('Product Name', 'Tên tiếng Anh, in trên báo giá (bắt buộc)', ten, '', 'required') + '<label>Hình dạng<select name="Shape">' + luaChon(['Round', 'Oval', 'Oblong', 'Baguette'], '', 'Không áp dụng') + '</select></label>' + truong('Dimensions', 'Kích thước (bắt buộc)', '', '', 'required placeholder="Ø24 × H8 cm"') + '<label>Đơn vị (bắt buộc)<select name="Unit" required>' + luaChon(['piece', 'pack', 'set', 'kg'], 'piece') + '</select></label>' + truong('Material', 'Vật liệu (tiếng Anh)') + truong('Color', 'Màu') + truong('MOQ', 'MOQ', '', '', 'inputmode="numeric"') + truong('Packing', 'Đóng gói') + '<label class="rong">Mã sản phẩm (bắt buộc)<input name="SKU" required autocomplete="off" autocapitalize="characters" placeholder="BN-R240-01"><small class="dem" id="goima"></small></label></div>';
+  }
+  function noiFormSP(f) {
+    var ma = $('[name=SKU]', f), tuSua = false; ma.addEventListener('input', function () { tuSua = !!ma.value; });
+    f.addEventListener('input', function (e) { if (e.target === ma || tuSua) return; var g = goiYMa(layGiaTri(f)); ma.value = g; $('#goima', f).textContent = g ? 'App gợi ý theo các mã cùng loại. Anh/chị sửa được.' : 'Nhập đủ loại và kích thước để app gợi ý mã, hoặc tự nhập theo dạng ' + D.danhMuc.dauMa[$('[name=Category]', f).value][0] + '-R185-01.'; });
+  }
+  function suaSP(m) {
+    if (!coVaiTro('CEO', 'SALES')) return di('sanpham');
+    m.innerHTML = dau('Thêm sản phẩm') + '<form class="the">' + formSP('') + '<div class="cuoi"><button class="nut chinh">Lưu</button><a class="nut" href="#/sanpham">Hủy</a></div></form>';
+    var f = $('form', m); theoDoi(f); noiFormSP(f);
+    f.onsubmit = function (e) { e.preventDefault(); luu($('.chinh', f), 'luuSanPham', { giaTri: layGiaTri(f) }, function (r) { D.sanPham.push(r.sanPham); di('sanpham/' + encodeURIComponent(r.sanPham.SKU)); bao('Đã thêm sản phẩm ' + r.sanPham.SKU + '.'); }); };
+  }
+  /* Hộp nhập nhanh, mở ngay trong lúc làm báo giá. xong(ma) nhận mã khách hoặc mã sản phẩm. */
+  function nhapNhanh(tieuDe, truongHtml, noi, gui, dungCu) {
+    var d = document.createElement('dialog'); d.className = 'rongra';
+    d.innerHTML = '<form><h2>' + h(tieuDe) + '</h2><div class="loi0"></div>' + truongHtml + '<div class="cuoi"><button class="nut chinh">Lưu và dùng</button><button type="button" class="nut" data-dong>Đóng</button></div></form>';
+    var f = $('form', d); d.onclose = function () { d.remove(); }; $('[data-dong]', d).onclick = function () { d.close(); };
+    document.body.appendChild(d); d.showModal(); if (noi) noi(f);
+    f.onsubmit = function (e) {
+      e.preventDefault(); var giu = chuaLuu; $('.loi0', d).innerHTML = '';
+      gui($('.chinh', f), f, function () { chuaLuu = giu; d.close(); }, function (l) {
+        $('.loi0', d).innerHTML = '<div class="bao">' + h(l.message) + (l.trung ? '<br><button type="button" class="nut nho" style="margin-top:8px">Dùng ' + h(l.trung) + '</button>' : '') + '</div>'; d.scrollTop = 0;
+        var b = $('.loi0 button', d); if (b) b.onclick = function () { if (dungCu(l.trung)) d.close(); else { $('.loi0', d).innerHTML = '<div class="bao">Mục này vừa được người khác thêm. Hãy lưu báo giá đang làm, rồi tải lại dữ liệu.</div>'; } };
+      });
+    };
+  }
+
+  /* ----- Đơn hàng ----- */
+  var donMoiCho = '';
+  function dsDon(m) {
+    m.innerHTML = dau('Đơn hàng', coVaiTro('CEO', 'SALES') ? '<a class="nut chinh" href="#/don/moi">Tạo báo giá</a>' : '') + '<div class="loc">' + oTim('Tìm số đơn, khách, mã hàng') + '<select data-l="tt" aria-label="Trạng thái">' + luaChon(D.danhMuc.trangThaiDon, '', 'Mọi trạng thái') + '</select></div><div id="kq"></div>';
+    danhSach(m, L.don, function (x) { return !L.don.tt || x['Trạng thái'] === L.don.tt; }, D.don.slice().sort(moiNhat).map(function (x) { return { o: x, t: tim([x['Số'], x['Mã KH'], tenKhach(x['Mã KH']), x['Số báo giá'], dongCua(x['Số']).map(function (l) { return l.SKU; }).join(' ')].join(' ')) }; }), dongDon, 'đơn');
+  }
+  function xemDon(m, ma) {
+    var x = don(ma); if (!x) return khongThay(m, 'don');
+    var DS = D.danhMuc.trangThaiDon, i = DS.indexOf(x['Trạng thái']), sau = DS[i + 1], truoc = DS[i - 1], coGia = x['Tổng tiền'] !== undefined, dong = dongCua(ma), t = x['Tiền tệ'];
+    var chua = choDuyet(x), tien1 = sau && !chua && D.danhMuc.duocChuyen[sau].indexOf(D.nguoi.vaiTro) >= 0, lui = truoc && coVaiTro('CEO'), sua = x['Trạng thái'] === 'Báo giá' && coVaiTro('CEO', 'SALES');
+    m.innerHTML = dau(ma, (coGia ? '<a class="nut" href="#/don/' + encodeURIComponent(ma) + '/baogia">Báo giá PDF</a>' : '') + (sua ? '<a class="nut" href="#/don/' + encodeURIComponent(ma) + '/sua">Sửa</a>' : '') + (chua && coVaiTro('CEO') ? '<button class="nut chinh" data-duyet>Duyệt giá</button>' : '') + (tien1 ? '<button class="nut chinh" data-sang="' + h(sau) + '">Chuyển sang ' + h(sau) + '</button>' : '')) +
+      '<ol class="buoc">' + DS.map(function (s, j) { return '<li class="' + (j < i ? 'qua' : j === i ? 'nay' : '') + '"' + (j === i ? ' aria-current="step"' : '') + '>' + h(s) + '</li>'; }).join('') + '</ol>' +
+      (coGia && i === 0 ? '<p class="bao nhe">' + (chua ? 'Báo giá chưa được duyệt nên chưa gửi khách được.' : 'Giá đã được ' + h(x['Duyệt giá']) + ' duyệt ngày ' + ngay(x['Ngày duyệt']) + '. Báo giá gửi khách được. Nếu sửa, phải duyệt lại.') + '</p>' : '') +
+      '<div class="the"><dl>' + muc('Khách hàng', '<a href="#/khach/' + encodeURIComponent(x['Mã KH']) + '">' + h(tenKhach(x['Mã KH'])) + '</a>') + muc('Ngày tạo', ngay(x['Ngày'])) + muc('Giao dự kiến', hanDon(x).replace('Giao ', '')) + muc('Số báo giá', h(x['Số báo giá'])) + (coGia ? muc('Hiệu lực', (x['Hiệu lực (ngày)'] || D.danhMuc.hieuLuc) + ' ngày kể từ ngày duyệt') : '') + muc('Giao hàng', h([x['Incoterms'], x['Nơi giao']].filter(Boolean).join(' '))) + muc('Thanh toán', h(x['Điều khoản thanh toán'])) + muc('Đặt cọc', x['Tỷ lệ đặt cọc (%)'] === '' || x['Tỷ lệ đặt cọc (%)'] === undefined ? '' : so(x['Tỷ lệ đặt cọc (%)']) + '%') + muc('Cập nhật', ngay(x['Ngày sửa']) + ' ' + h(x['Người sửa'])) + '</dl></div>' +
+      '<div class="the"><table class="gon"><thead><tr><th>Sản phẩm</th><th class="s">Số lượng</th>' + (coGia ? '<th class="s">Đơn giá</th><th class="s">Thành tiền</th>' : '') + '</tr></thead><tbody>' + dong.map(function (l) { var s = sp(l.SKU); return '<tr><td><b>' + h(l.SKU) + '</b><br>' + h(s ? s['Product Name'] + ', ' + s.Dimensions : '') + '</td><td class="s" data-t="Số lượng">' + so(l['Số lượng']) + '</td>' + (coGia ? '<td class="s" data-t="Đơn giá">' + so(l['Đơn giá']) + '</td><td class="s" data-t="Thành tiền">' + tien(l['Thành tiền'], t) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>' + (coGia ? (x['Phí vận chuyển'] ? '<div class="tong" style="font-size:16px"><span>Phí vận chuyển</span><span>' + tien(x['Phí vận chuyển'], t) + '</span></div>' : '') + '<div class="tong"><span>Tổng tiền</span><b>' + tien(x['Tổng tiền'], t) + '</b></div>' : '') + '</div>' +
+      (lui ? '<button class="nut nho" data-sang="' + h(truoc) + '">Đưa về ' + h(truoc) + '</button>' : '');
+    noiDuyet(ma, x);
+    $$('[data-sang]').forEach(function (b) { b.onclick = function () { hoi('Chuyển đơn ' + ma + ' sang "' + b.dataset.sang + '"?', 'Chuyển', function () { luu(b, 'chuyenTrangThai', { ma: ma, v: x._v, sang: b.dataset.sang }, function (r) { thay(D.don, function (y) { return y['Số'] === ma; }, r.don); ve(); bao('Đơn đã chuyển sang ' + r.don['Trạng thái'] + '.'); }); }); }; });
+  }
+  function noiDuyet(ma, x) {
+    var b = $('[data-duyet]'); if (!b) return;
+    b.onclick = function () { hoi('Duyệt giá ' + ma + ' cho ' + tenKhach(x['Mã KH']) + ', tổng ' + tien(x['Tổng tiền'], x['Tiền tệ']) + '? Sau khi duyệt, Sales gửi được cho khách.', 'Duyệt giá', function () { luu(b, 'duyetGia', { ma: ma, v: x._v }, function (r) { thay(D.don, function (y) { return y['Số'] === ma; }, r.don); ve(); bao('Đã duyệt giá ' + ma + '.'); }); }); };
+  }
+  var LOGO = new Image(); LOGO.src = 'logo.png'; // logo màu cho báo giá
+  function xemBaoGia(m, ma) {
+    var x = don(ma); if (!x) return khongThay(m, 'don'); if (x['Tổng tiền'] === undefined) return di('don/' + ma);
+    var B = window.PEFSO_BAO_GIA, k = khach(x['Mã KH']) || { Ten_cong_ty: x['Mã KH'] }, b = B.noiDung(x, dongCua(ma), k, sp, D.congTy || {}, D.nguoi), logo = LOGO.src, chua = choDuyet(x);
+    if (chua) { m.innerHTML = dau('Báo giá ' + b.so, coVaiTro('CEO') ? '<button class="nut chinh" data-duyet>Duyệt giá</button>' : '') + '<p class="bao nhe">Bản xem trước. CEO duyệt giá xong mới tải và gửi khách được.</p>' + B.html(b, h, h(logo), true); noiDuyet(ma, x); return; }
+    var thu = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(k.Email || '') + '&su=' + encodeURIComponent('PEFSO quotation ' + b.so) + '&body=' + encodeURIComponent('Dear ' + (k.Nguoi_lien_he || 'Sir or Madam') + ',\n\nThank you for your interest in our products. Please find our quotation ' + b.so + ' attached.\n\nIf you would like us to change any item, quantity or delivery term, just let me know.\n\nBest regards,\n' + D.nguoi.ten + '\n' + b.cty.ten);
+    m.innerHTML = dau('Báo giá ' + b.so, '<button class="nut chinh" id="taipdf">Tải PDF</button><button class="nut" id="guipdf" hidden>Gửi file</button><a class="nut" target="_blank" rel="noopener noreferrer" href="' + h(thu) + '">Soạn email</a>') + '<p class="dem">Tải PDF về máy, rồi đính kèm vào email.<span id="ggui" hidden> Hoặc bấm Gửi file để chuyển thẳng PDF sang Zalo, WhatsApp hay email.</span></p>' + B.html(b, h, h(logo));
+    var thuFile; try { thuFile = new File([new Blob(['x'])], 'x.pdf', { type: 'application/pdf' }); $('#guipdf').hidden = !(navigator.canShare && navigator.canShare({ files: [thuFile] })); $('#ggui').hidden = $('#guipdf').hidden; } catch (e) { /* máy không hỗ trợ gửi file */ }
+    var san = null; function tao() { if (!san) san = B.pdf(b, LOGO).catch(function (e) { san = null; throw e; }); return san; }
+    if (!$('#guipdf').hidden) tao().catch(function () {}); // tạo sẵn để nút Gửi mở ngay khi bấm
+    $('#taipdf').onclick = function () { var n = this; n.disabled = true; tao().then(function (f) { return window.PEFSO_TAI_FILE ? window.PEFSO_TAI_FILE(b.ten, f) : taiFile(b.ten, f); }).then(function () { bao('Đã tạo ' + b.ten + '.'); }, function (e) { bao(e.message || 'Chưa tải được file.', true); }).then(function () { n.disabled = false; }); };
+    $('#guipdf').onclick = function () { tao().then(function (f) { return navigator.share({ files: [new File([f], b.ten, { type: 'application/pdf' })], title: b.ten }); }).catch(function (e) { if (e.name !== 'AbortError') bao('Máy này chưa gửi thẳng được. Hãy bấm Tải PDF rồi đính kèm.', true); }); };
+  }
+  function taiFile(ten, f) { var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = ten; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  function suaDon(m, ma) {
+    var moi = ma === 'moi', x = moi ? { 'Tiền tệ': 'USD', 'Mã KH': donMoiCho, 'Hiệu lực (ngày)': D.danhMuc.hieuLuc } : don(ma); if (!x) return khongThay(m, 'don'); donMoiCho = '';
+    if (!coVaiTro('CEO', 'SALES') || (!moi && x['Trạng thái'] !== 'Báo giá')) return di('don' + (moi ? '' : '/' + ma));
+    var tenKH = function (k) { return k.Ma_KH + ' ' + k.Ten_cong_ty; }, k0 = khach(x['Mã KH']), dong = moi ? [{}] : dongCua(ma);
+    m.innerHTML = dau(moi ? 'Tạo báo giá' : 'Sửa ' + ma) + '<form><div class="the"><div class="luoi"><div class="rong kem"><label>Khách hàng (bắt buộc)<input id="kh" list="dskh" required autocomplete="off" placeholder="Gõ tên hoặc mã khách" value="' + h(k0 ? tenKH(k0) : '') + '"></label><button type="button" class="nut" id="khmoi">Khách mới</button></div><datalist id="dskh">' + D.khach.map(function (k) { return '<option value="' + h(tenKH(k)) + '">'; }).join('') + '</datalist>' + truong('Ngày giao dự kiến', 'Ngày giao dự kiến', x['Ngày giao dự kiến'], 'date') + '<label>Tiền tệ<select name="Tiền tệ">' + luaChon(D.danhMuc.tienTe, x['Tiền tệ']) + '</select></label><label>Incoterms<select name="Incoterms">' + luaChon(D.danhMuc.incoterms, x['Incoterms'], 'Chưa chọn') + '</select></label>' + truong('Nơi giao', 'Nơi giao, cảng', x['Nơi giao']) + truong('Điều khoản thanh toán', 'Điều khoản thanh toán', x['Điều khoản thanh toán']) + truong('Tỷ lệ đặt cọc (%)', 'Đặt cọc (%)', x['Tỷ lệ đặt cọc (%)'], 'number', 'min="0" max="100" step="any" inputmode="decimal"') + truong('Phí vận chuyển', 'Phí vận chuyển', x['Phí vận chuyển'], 'number', 'min="0" step="any" inputmode="decimal"') + truong('Hiệu lực (ngày)', 'Hiệu lực báo giá (ngày)', x['Hiệu lực (ngày)'] || D.danhMuc.hieuLuc, 'number', 'min="1" max="365" step="1" inputmode="numeric"') + truong('Số báo giá', 'Số báo giá gửi khách', x['Số báo giá']) + '</div></div><div class="the"><h2>Sản phẩm</h2><datalist id="dssp">' + D.sanPham.map(function (s) { return '<option value="' + h(s.SKU) + '">' + h(s['Product Name'] + ', ' + s.Dimensions) + '</option>'; }).join('') + '</datalist><div id="cacdong"></div><div class="cuoi"><button type="button" class="nut nho" id="themdong">Thêm dòng</button><button type="button" class="nut nho" id="spmoi">Tạo sản phẩm mới</button></div><div class="tong"><span>Tổng tiền</span><b id="tong"></b></div></div><div class="cuoi"><button class="nut chinh" id="ld">Lưu báo giá</button><a class="nut" href="#/don' + (moi ? '' : '/' + encodeURIComponent(ma)) + '">Hủy</a></div></form>';
+    var f = $('form', m), o = $('#cacdong');
+    function themDong(l) {
+      var d = document.createElement('div'); d.className = 'dongdon';
+      d.innerHTML = '<label>Mã sản phẩm<input data-c="SKU" list="dssp" required autocomplete="off" value="' + h(l.SKU) + '"><small class="dem tensp"></small></label><label>Số lượng<input data-c="Số lượng" type="number" min="1" step="1" required inputmode="numeric" value="' + h(l['Số lượng']) + '"></label><label>Đơn giá<input data-c="Đơn giá" type="number" min="0" step="any" required inputmode="decimal" value="' + h(l['Đơn giá']) + '"></label><label class="tt">Thành tiền<output></output></label><button type="button" class="xoa" aria-label="Xóa dòng">✕</button>';
+      $('.xoa', d).onclick = function () { if (o.children.length > 1) { d.remove(); chuaLuu = true; tinh(); } else bao('Đơn cần ít nhất một sản phẩm.', true); }; o.appendChild(d);
+    }
+    function tinh() {
+      var t = $('[name="Tiền tệ"]', f).value, tr = t === 'VND' ? 1 : 100, tong = 0;
+      $$('.dongdon', o).forEach(function (d) { var v = $$('input', d), tt = Math.round((Number(v[1].value) || 0) * (Number(v[2].value) || 0) * tr) / tr; tong += tt; $('output', d).textContent = tien(tt, t); var s = sp(v[0].value.trim().toUpperCase()); $('.tensp', d).textContent = s ? s['Product Name'] + ', ' + s.Dimensions : v[0].value.trim() ? 'Chưa có mã này trong danh mục' : ''; });
+      $('#tong').textContent = tien(tong + (Number($('[name="Phí vận chuyển"]', f).value) || 0), t);
+    }
+    dong.forEach(themDong); tinh(); theoDoi(f); f.addEventListener('input', tinh); $('#themdong').onclick = function () { themDong({}); $$('.dongdon', o).pop().querySelector('input').focus(); };
+    $('#khmoi').onclick = function () {
+      function chon(ma) { var k = khach(ma); if (!k) return false; $('#kh').value = tenKH(k); chuaLuu = true; return true; }
+      var go = $('#kh').value.trim(), daCo = D.khach.some(function (k) { return tenKH(k) === go; });
+      nhapNhanh('Khách mới', '<div class="luoi">' + truong('Ten_cong_ty', 'Tên công ty (bắt buộc)', daCo ? '' : go, '', 'required') + '<label>Quan tâm dòng hàng (bắt buộc)<select id="dsp2" required>' + luaChon(D.danhMuc.dongSP, '', 'Chọn') + '</select></label>' + truong('Nguoi_lien_he', 'Người liên hệ') + truong('Thi_truong', 'Thị trường') + truong('Email', 'Email', '', 'email') + truong('Dien_thoai', 'Điện thoại, WhatsApp', '', 'tel') + '</div>', null, function (nut, fk, xong, hong) {
+        luu(nut, 'luuKhach', { dongSP: $('#dsp2').value, giaTri: layGiaTri(fk) }, function (r) { D.khach.push(r.khach); D.khachDong.push(r.khachDong); $('#dskh').insertAdjacentHTML('beforeend', '<option value="' + h(tenKH(r.khach)) + '">'); xong(); chon(r.khach.Ma_KH); bao('Đã thêm khách ' + r.khach.Ma_KH + '.'); }, hong);
+      }, chon);
+    };
+    $('#spmoi').onclick = function () {
+      function chon(ma) { if (!sp(ma)) return false; var ds = $$('.dongdon', o), d = ds.filter(function (x) { var v = $('input', x).value.trim().toUpperCase(); return !v || !sp(v); })[0]; if (!d) { themDong({}); d = $$('.dongdon', o).pop(); } $('input', d).value = ma; chuaLuu = true; tinh(); return true; }
+      var la = $$('.dongdon', o).map(function (x) { return $('input', x).value.trim(); }).filter(function (v) { return v && !sp(v.toUpperCase()); })[0] || '';
+      nhapNhanh('Sản phẩm mới', formSP(/^[A-Za-z]{2}-/.test(la) ? '' : la), noiFormSP, function (nut, fs, xong, hong) {
+        luu(nut, 'luuSanPham', { giaTri: layGiaTri(fs) }, function (r) { var s = r.sanPham; D.sanPham.push(s); $('#dssp').insertAdjacentHTML('beforeend', '<option value="' + h(s.SKU) + '">' + h(s['Product Name'] + ', ' + s.Dimensions) + '</option>'); xong(); chon(s.SKU); bao('Đã thêm sản phẩm ' + s.SKU + '.'); }, hong);
+      }, chon);
+    };
+    f.onsubmit = function (e) {
+      e.preventDefault(); var g = layGiaTri(f), kh = D.khach.filter(function (k) { return tenKH(k) === $('#kh').value; })[0];
+      if (!kh) { bao('Khách này chưa có trong danh sách. Hãy chọn trong gợi ý, hoặc bấm Khách mới.', true); $('#kh').focus(); return; } g['Mã KH'] = kh.Ma_KH;
+      var ds = $$('.dongdon', o).map(function (d) { var l = {}; $$('input', d).forEach(function (i) { l[i.dataset.c] = i.dataset.c === 'SKU' ? i.value.trim().toUpperCase() : Number(i.value); }); return l; });
+      var sai = ds.filter(function (l) { return !sp(l.SKU); })[0]; if (sai) { bao('Mã "' + sai.SKU + '" chưa có trong danh mục. Hãy bấm Tạo sản phẩm mới.', true); return; }
+      luu($('#ld'), 'luuDon', { ma: moi ? '' : ma, v: x._v, giaTri: g, dong: ds }, function (r) { var s = r.don['Số']; thay(D.don, function (y) { return y['Số'] === s; }, r.don); D.donDong = D.donDong.filter(function (l) { return l['Số đơn'] !== s; }).concat(r.donDong); di('don/' + s); bao('Đã lưu ' + s + (coVaiTro('CEO') ? '.' : ', chờ CEO duyệt giá.')); });
+    };
+  }
+
+  if (!window.PEFSO_MAY_CHU_THU && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { /* vẫn dùng được như trang web */ });
+  if (window.PEFSO_MAY_CHU_THU) manDangNhap(); else if (tuGoogleVe()) { /* đang xử lý đăng nhập */ } else if (phien()) tai(); else manDangNhap();
+})();

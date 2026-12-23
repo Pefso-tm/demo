@@ -1,0 +1,68 @@
+// Chạy: node thu/kiem-thu.js. Kiểm tra Code.gs thật trên dữ liệu hư cấu.
+require('./gia-lap-google.js'); const fs = require('fs'), path = require('path'), assert = require('assert');
+const nay = new Date(Date.now() + 252e5).toISOString().slice(0, 10), tt = { SHEET_KH: 'kh', SHEET_SP: 'sp', SHEET_GD: 'gd', SHEET_CH: 'ch', CLIENT_ID: 'app' };
+const g = taoGoogle(duLieuThu(nay), tt), ten = Object.keys(g).filter(k => /[A-Z]\w+(App|Service|ities)$/.test(k));
+const api = new Function(...ten, 'console', fs.readFileSync(path.join(__dirname, '../apps-script/Code.gs'), 'utf8') + ';return doPost')(...ten.map(k => g[k]), { error() {}, log() {} });
+const goi = y => JSON.parse(api({ postData: { contents: JSON.stringify(y) } }).t);
+const cred = (e, x) => JSON.stringify({ aud: 'app', iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 999, email_verified: 'true', email: e, ...x });
+const vao = e => { const r = goi({ action: 'dangNhap', credential: cred(e) }); assert(r.ok, r.loi); return (action, data) => goi({ action, data, token: r.data.token }); };
+const tab = (f, t) => g.F[f].find(s => s.ten === t).d;
+let n = 0; const T = (t, f) => { f(); n++; console.log('  đạt: ' + t); }, ma = (r, m) => assert.strictEqual(r.ok ? 'OK' : r.ma, m, r.loi);
+
+T('từ chối đăng nhập sai ứng dụng, sai nguồn, hết hạn, chưa xác minh, người lạ, người đã ngừng', () => {
+  [{ aud: 'khac' }, { iss: 'x' }, { exp: 1 }, { email_verified: 'false' }].forEach(x => ma(goi({ action: 'dangNhap', credential: cred('ceo@vidu.test', x) }), 'DANG_NHAP'));
+  ma(goi({ action: 'dangNhap', credential: 'rac' }), 'DANG_NHAP'); ['la@x.y', 'nghi@vidu.test'].forEach(e => ma(goi({ action: 'dangNhap', credential: cred(e) }), 'KHONG_CO_QUYEN'));
+  ma(goi({ action: 'taiDuLieu' }), 'HET_PHIEN'); ma(goi({ action: 'taiDuLieu', token: 'x'.repeat(80) }), 'HET_PHIEN');
+});
+const ceo = vao('ceo@vidu.test'), sales = vao('sales@vidu.test'), kt = vao('ketoan@vidu.test'), sx = vao('sanxuat@vidu.test');
+ma(ceo('constructor'), 'KHONG_HO_TRO');
+T('sản xuất không nhận giá, tổng tiền, email khách', () => { const t = JSON.stringify(sx('taiDuLieu').data); ['Đơn giá', 'Thành tiền', 'Tổng tiền', 'Điều khoản', '@example.com', 'Tiền tệ"'].forEach(k => assert(!t.includes(k), k)); });
+T('không vai trò nào nhận mã nhà cung cấp, ghi chú nội bộ', () => [ceo, sales, kt, sx].forEach(u => { const t = JSON.stringify(u('taiDuLieu').data); assert(!/NCC-BI-MAT|GHI-CHU-NOI-BO/.test(t)); }));
+const D = u => u('taiDuLieu').data, K = m => D(ceo).khach.find(k => k.Ma_KH === m), Đ = m => D(ceo).don.find(k => k['Số'] === m);
+T('kế toán và sản xuất không sửa được khách, đơn', () => [kt, sx].forEach(u => { ma(u('luuKhach', { ma: 'KH-0001', v: K('KH-0001')._v, giaTri: { Ghi_chu: 'x' } }), 'KHONG_CO_QUYEN'); ma(u('luuDon', {}), 'KHONG_CO_QUYEN'); ma(u('luuKhachDong', {}), 'KHONG_CO_QUYEN'); }));
+T('sửa khách, giữ nguyên cột công thức, từ chối bản cũ', () => {
+  const v = K('KH-0001')._v, r = sales('luuKhach', { ma: 'KH-0001', v, giaTri: { Dien_thoai: '+84 912', Ghi_chu: '=IMPORTRANGE("x")', Trang_thai: 'PHA' } }); ma(r, 'OK');
+  const d = tab('kh', 'Khach_hang')[1]; assert.strictEqual(d[8], '+84 912'); assert.strictEqual(d[16], '=IMPORTRANGE("x")'); assert.strictEqual(d[14], 'Đã mua');
+  assert.strictEqual(r.data.khach._v, K('KH-0001')._v); ma(ceo('luuKhach', { ma: 'KH-0001', v, giaTri: { Ghi_chu: 'đè' } }), 'DA_DOI');
+});
+T('thêm khách: cấp mã tiếp, chặn trùng tên và email, có công thức', () => {
+  ma(sales('luuKhach', { dongSP: 'Tre', giaTri: { Ten_cong_ty: 'example bakes, ltd' } }), 'TRUNG'); ma(sales('luuKhach', { dongSP: 'Tre', giaTri: { Ten_cong_ty: 'Moi', Email: 'KHACH3@example.com' } }), 'TRUNG');
+  const r = sales('luuKhach', { dongSP: 'Tre', giaTri: { Ten_cong_ty: '1234', Email: 'a@b.co' } }); ma(r, 'OK'); assert.strictEqual(r.data.khach.Ma_KH, 'KH-0009'); assert.strictEqual(r.data.khach._v, K('KH-0009')._v);
+  assert(tab('kh', 'Khach_hang')[9][14].includes('A10,')); assert.strictEqual(tab('kh', 'KH_theo_dong_hang')[9][3], 'Tre');
+  const k = sales('luuKhachDong', { ma: 'KH-0009', dongSP: 'Tre', v: r.data.khachDong._v, giaTri: { Ngay_hen: '2027-01-05', Trang_thai: 'Mẫu' } }); ma(k, 'OK');
+  ma(sales('luuKhachDong', { ma: 'KH-0009', dongSP: 'Tre', v: k.data.khachDong._v, giaTri: { Viec_tiep_theo: 'gọi' } }), 'OK'); ma(sales('luuKhachDong', { ma: 'KH-0009', dongSP: 'Tre', v: k.data.khachDong._v, giaTri: { Ngay_hen: '2027-02-31' } }), 'DU_LIEU');
+});
+const G = (x, dong, them) => ({ giaTri: { 'Mã KH': 'KH-0002', 'Tiền tệ': 'USD', ...x }, dong: dong || [{ SKU: 'BN-R185-01', 'Số lượng': 3, 'Đơn giá': 1.115 }], ...them });
+let don;
+T('tạo đơn: máy chủ tự tính tiền, bỏ qua tổng do trình duyệt gửi, chặn số liệu sai', () => {
+  const r = sales('luuDon', G({ 'Phí vận chuyển': '10.5', 'Tổng tiền': 1, 'Ngày giao dự kiến': '2027-01-20' }, [{ SKU: 'BN-R185-01', 'Số lượng': 1850, 'Đơn giá': 2.35, 'Thành tiền': 1 }, { SKU: 'LN-R220-01', 'Số lượng': 100, 'Đơn giá': 0.45 }])); ma(r, 'OK'); don = r.data.don;
+  assert.strictEqual(don['Tổng tiền'], 4403); assert.strictEqual(don['Số'], 'DBH-' + nay.slice(0, 4) + '-0007'); assert.strictEqual(don._v, Đ(don['Số'])._v); assert.strictEqual(don['Trạng thái'], 'Báo giá');
+  [[{ SKU: 'LẠ', 'Số lượng': 1, 'Đơn giá': 1 }], [{ SKU: 'BN-R185-01', 'Số lượng': -1, 'Đơn giá': 1 }], [{ SKU: 'BN-R185-01', 'Số lượng': 1.5, 'Đơn giá': 1 }], [{ SKU: 'BN-R185-01', 'Số lượng': 1, 'Đơn giá': '' }], []].forEach(d => ma(sales('luuDon', G({}, d)), 'DU_LIEU'));
+  ma(sales('luuDon', G({ 'Mã KH': 'KH-9999' })), 'DU_LIEU');
+});
+T('sửa đơn: thay dòng hàng, không mất hay nhân đôi, không đụng đơn khác', () => {
+  const kh = tab('gd', 'Don-ban-hang-dong').length; const r = sales('luuDon', G({}, null, { ma: don['Số'], v: don._v })); ma(r, 'OK'); assert.strictEqual(tab('gd', 'Don-ban-hang-dong').length, kh - 1);
+  assert.strictEqual(D(ceo).donDong.filter(l => l['Số đơn'] === don['Số']).length, 1); assert.strictEqual(r.data.don._v, Đ(don['Số'])._v); ma(sales('luuDon', G({}, null, { ma: don['Số'], v: don._v })), 'DA_DOI'); don = r.data.don;
+});
+T('chuyển trạng thái đúng người, từng bước; đơn đã chốt thì khóa', () => {
+  const ch = (u, sang) => { const r = u('chuyenTrangThai', { ma: don['Số'], v: Đ(don['Số'])._v, sang }); if (r.ok) don = r.data.don || don; return r; };
+  ma(ch(sales, 'Đã chốt'), 'KHONG_CO_QUYEN'); ma(ch(ceo, 'Đang sản xuất'), 'DU_LIEU'); ma(ch(ceo, 'Đã chốt'), 'CHUA_DUYET');
+  const dy = u => u('duyetGia', { ma: don['Số'], v: Đ(don['Số'])._v }); [sales, kt, sx].forEach(u => ma(dy(u), 'KHONG_CO_QUYEN')); const a = dy(ceo); ma(a, 'OK'); assert.strictEqual(a.data.don['Duyệt giá'], 'ceo@vidu.test'); assert.strictEqual(a.data.don['Ngày duyệt'], nay);
+  ma(sales('luuDon', G({ 'Hiệu lực (ngày)': 45 }, null, { ma: don['Số'], v: Đ(don['Số'])._v })), 'OK'); assert.strictEqual(Đ(don['Số'])['Duyệt giá'], ''); assert.strictEqual(Đ(don['Số'])['Hiệu lực (ngày)'], 45); ma(ch(ceo, 'Đã chốt'), 'CHUA_DUYET'); ma(sales('duyetGia', { ma: don['Số'], v: a.data.don._v }), 'KHONG_CO_QUYEN'); ma(ceo('duyetGia', { ma: don['Số'], v: a.data.don._v }), 'DA_DOI'); ma(dy(ceo), 'OK');
+  ma(sales('luuDon', G({ 'Hiệu lực (ngày)': 0 })), 'DU_LIEU'); assert(!JSON.stringify(sx('taiDuLieu').data.don).includes('Duyệt giá')); ma(ch(sales, 'Đã chốt'), 'KHONG_CO_QUYEN'); ma(ch(ceo, 'Đã chốt'), 'OK'); ma(sales('luuDon', G({}, null, { ma: don['Số'], v: Đ(don['Số'])._v })), 'DA_CHOT');
+  ma(ch(kt, 'Đang sản xuất'), 'KHONG_CO_QUYEN'); const r = ch(sx, 'Đang sản xuất'); ma(r, 'OK'); assert(!('Tổng tiền' in r.data.don)); ma(ch(sx, 'Đã chốt'), 'KHONG_CO_QUYEN'); ma(ch(sx, 'Đã đóng gói'), 'OK'); ma(ch(sales, 'Đã xuất giao'), 'OK'); ma(ch(sales, 'Đã thu tiền'), 'KHONG_CO_QUYEN'); ma(ch(kt, 'Đã thu tiền'), 'OK');
+});
+T('thêm sản phẩm: ghi đúng cột, luôn là Draft, chép công thức QA, chặn trùng và mã sai, đúng vai trò', () => {
+  const g0 = { SKU: 'bn-r240-01', Category: 'Banneton', Subcategory: 'Basket', 'Product Name': 'Round banneton', Dimensions: 'Ø24 × H8 cm', Unit: 'piece', Shape: 'Round', Status: 'Active', 'Internal notes': 'PHA' };
+  [kt, sx].forEach(u => ma(u('luuSanPham', { giaTri: g0 }), 'KHONG_CO_QUYEN')); const r = sales('luuSanPham', { giaTri: g0 }); ma(r, 'OK'); assert.strictEqual(r.data.sanPham.SKU, 'BN-R240-01');
+  const t = tab('sp', 'Product Master'), d = t[t.length - 1], c = x => d[t[0].indexOf(x)]; assert.strictEqual(c('Status'), 'Draft'); assert.strictEqual(c('Internal notes'), 'Thêm từ app, chờ duyệt.'); assert(c('QA • kiểm tra').startsWith('=')); assert.strictEqual(c('Supplier SKU • mã NCC / mã cũ'), '');
+  assert.deepStrictEqual(D(ceo).sanPham.find(s => s.SKU === 'BN-R240-01'), r.data.sanPham);
+  const l = sales('luuSanPham', { giaTri: g0 }); ma(l, 'TRUNG'); assert.strictEqual(l.trung, 'BN-R240-01'); ma(sales('luuSanPham', { giaTri: { ...g0, SKU: 'BN-R240-02' } }), 'TRUNG');
+  ['R240', 'PF-BN-R240', 'BN-R240-1'].forEach(x => ma(sales('luuSanPham', { giaTri: { ...g0, SKU: x, Dimensions: '1' } }), 'DU_LIEU')); ma(sales('luuSanPham', { giaTri: { ...g0, SKU: 'BN-R250-01', Dimensions: '' } }), 'DU_LIEU');
+  ma(sales('luuSanPham', { giaTri: { ...g0, SKU: 'BN-DR300-01', Category: 'Rattan', Dimensions: 'Ø3 × 300 mm' } }), 'DU_LIEU'); ma(sales('luuSanPham', { giaTri: { ...g0, SKU: 'RT-DR300-01', Category: 'Rattan', Dimensions: 'Ø3 × 300 mm' } }), 'OK');
+  ma(sales('luuDon', G({}, [{ SKU: 'BN-R240-01', 'Số lượng': 10, 'Đơn giá': 2 }])), 'OK');
+});
+T('khóa quyền có hiệu lực ngay, đăng xuất hủy phiên', () => { tab('ch', 'Nguoi_dung')[2][3] = 'Ngừng'; ma(sales('taiDuLieu'), 'KHONG_CO_QUYEN'); ma(kt('dangXuat'), 'OK'); ma(kt('taiDuLieu'), 'HET_PHIEN'); Object.keys(tt).filter(k => k.startsWith('P:')).forEach(k => { tt[k] = '1|ceo@vidu.test'; }); ma(ceo('taiDuLieu'), 'HET_PHIEN'); vao('ceo@vidu.test'); assert.strictEqual(Object.keys(tt).filter(k => k.startsWith('P:')).length, 1); });
+T('thiếu cột thì báo rõ, không ghi sai chỗ', () => { const ceo = vao('ceo@vidu.test'); tab('kh', 'Khach_hang')[0][2] = 'Tên'; ma(ceo('taiDuLieu'), 'THIEU_COT'); });
+T('nhật ký ghi đủ việc', () => { const v = new Set(tab('ch', 'Nhat_ky').map(r => r[2])); ['Đăng nhập', 'Thêm sản phẩm', 'Sửa khách', 'Thêm khách', 'Thêm đơn', 'Sửa đơn', 'Chuyển trạng thái đơn'].forEach(x => assert(v.has(x), x)); });
+console.log(n + ' nhóm kiểm thử đều đạt.');

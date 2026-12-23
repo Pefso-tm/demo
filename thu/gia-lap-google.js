@@ -1,0 +1,64 @@
+/* Giả lập phần dịch vụ Google mà Code.gs dùng, để chạy thử không cần file thật. */
+(function (G) {
+  function o(v) {
+    if (typeof v !== 'string') return v;
+    if (v[0] === "'") return v.slice(1);
+    if (/^\d{4}-\d\d-\d\d$/.test(v)) return new Date(v + 'T00:00:00Z');
+    if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
+    if (v[0] === '+' ) return '#ERROR!';
+    return v;
+  }
+  function Sheet(ten, hang) { this.ten = ten; this.d = hang.map(function (r) { return r.slice(); }); this.max = Math.max(1000, hang.length); }
+  Sheet.prototype = {
+    setName: function (t) { this.ten = t; }, setFrozenRows: function () {}, getMaxRows: function () { return this.max; }, insertRowsAfter: function (h, n) { this.max += n; },
+    getLastRow: function () { return this.d.length; }, getLastColumn: function () { return this.d[0].length; },
+    getDataRange: function () { return this.getRange(1, 1, this.d.length, this.d[0].length); }, deleteRow: function (h) { this.d.splice(h - 1, 1); this.max--; },
+    getRange: function (r, c, nr, nc) {
+      var s = this; nr = nr || 1; nc = nc || 1; if (r + nr - 1 > s.max) throw new Error('Ngoài phạm vi trang tính');
+      return {
+        getValues: function () { var k = []; for (var i = 0; i < nr; i++) { k.push([]); for (var j = 0; j < nc; j++) { var v = (s.d[r - 1 + i] || [])[c - 1 + j]; k[i].push(v === undefined ? '' : v); } } return k; },
+        setValues: function (v) { if (v.length !== nr || v[0].length !== nc) throw new Error('Sai kích thước'); for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) { while (s.d.length < r + i) s.d.push([]); s.d[r - 1 + i][c - 1 + j] = o(v[i][j]); } },
+        getFormulaR1C1: function () { var v = this.getValues()[0][0]; return typeof v === 'string' && v[0] === '=' ? v : ''; }, setFormulaR1C1: function (v) { this.setValue(v); }, setValue: function (v) { this.setValues([[v]]); }, setDataValidation: function () {}
+      };
+    }
+  };
+  G.taoGoogle = function (files, thuocTinh) {
+    var cache = {}, F = {};
+    Object.keys(files).forEach(function (id) { F[id] = Object.keys(files[id]).map(function (t) { return new Sheet(t, files[id][t]); }); });
+    var dem = 0;
+    return {
+      F: F, cache: cache,
+      SpreadsheetApp: { flush: function () {}, openById: function (id) { if (!F[id]) throw new Error('Không mở được file'); return { getSheetByName: function (t) { return F[id].filter(function (s) { return s.ten === t; })[0] || null; }, getSpreadsheetTimeZone: function () { return 'Etc/GMT'; } }; } },
+      PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return thuocTinh[k] || null; }, setProperty: function (k, v) { thuocTinh[k] = v; }, getProperties: function () { return Object.assign({}, thuocTinh); }, deleteProperty: function (k) { delete thuocTinh[k]; } }; } },
+      CacheService: { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
+      LockService: { getScriptLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } },
+      ContentService: { MimeType: { JSON: 1 }, createTextOutput: function (t) { return { t: t, setMimeType: function () { return this; } }; } },
+      UrlFetchApp: { fetch: function (u) { var t; try { t = JSON.parse(decodeURIComponent(u.split('id_token=')[1])); } catch (e) { t = null; } return { getResponseCode: function () { return t ? 200 : 400; }, getContentText: function () { return JSON.stringify(t); } }; } },
+      Utilities: {
+        DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
+        getUuid: function () { dem++; return ('00000000' + dem).slice(-8) + '-' + (Math.random().toString(16) + '000000000000000').slice(2, 14) + '-0000-0000-00000'; },
+        computeDigest: function (a, s) { var k = []; for (var n = 0; n < 4; n++) { var x = 2166136261 ^ (n * 7919); for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); k.push(x >>> 0); } return k; },
+        base64Encode: function (k) { return k.map(function (x) { return ('0000000' + x.toString(16)).slice(-8); }).join(''); },
+        formatDate: function (d, z, f) { var t = new Date(d.getTime() + (z === 'Asia/Ho_Chi_Minh' ? 252e5 : 0)).toISOString(); return f.length > 10 ? t.slice(0, 10) + ' ' + t.slice(11, 19) : t.slice(0, 10); }
+      }
+    };
+  };
+  /* Dữ liệu hư cấu: tên khách, email và giá đều không có thật. */
+  G.duLieuThu = function (nay) {
+    function n(k) { return new Date(Date.parse(nay) + k * 864e5); }
+    var kh = ['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Nguoi_lien_he', 'Thi_truong', 'Vai_tro', 'Email', 'Email_khac', 'Dien_thoai', 'WhatsApp', 'Xac_minh_WhatsApp', 'Link_WhatsApp', 'Muc_uu_tien', 'Nguoi_phu_trach', 'Trang_thai', 'Dong_san_pham', 'Ghi_chu'];
+    var ten = [['Bakkerij Voorbeeld', 'Hà Lan', 'Banneton', 'Đã mua'], ['Example Bakes Ltd', 'Anh', 'Banneton', 'Đã đặt đơn'], ['Panadería Ejemplo', 'Tây Ban Nha', 'Banneton', 'Mẫu'], ['Demo Fragrance Co', 'Mỹ', 'Que mây', 'Đã mua'], ['Muster Duft GmbH', 'Đức', 'Que mây', 'Hỏi hàng'], ['Sample Garden Pty', 'Úc', 'Tre', 'Hỏi hàng'], ['Atelier Exemple', 'Pháp', 'Khác', 'Hỏi hàng'], ['Test Kitchen Supply', 'Canada', 'Banneton', 'Hỏi hàng']];
+    var P = [['BN-R185-01', 'Round banneton', 'Ø18.5 × H8 cm', 'Basket'], ['BN-R220-01', 'Round banneton', 'Ø22 × H9 cm', 'Basket'], ['BN-L310-01', 'Oblong banneton', '31 × 13 × H7 cm', 'Basket'], ['BN-B380-01', 'Baguette banneton', '38 × 10 × H7 cm', 'Basket'], ['LN-R220-01', 'Round liner', 'Ø22 cm', 'Liner'], ['LN-L310-01', 'Oblong liner', '31 × 13 cm', 'Liner'], ['AC-BS150-01', 'Bench scraper', '15 × 11 cm', 'Accessory'], ['AC-FS120-01', 'Bowl scraper', '12 × 9 cm', 'Accessory']];
+    var don = [['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Thời gian sản xuất (ngày làm việc)', 'Ngày tạo', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt']], dd = [['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền']], nam = nay.slice(0, 4);
+    [[1, 'Đã thu tiền', -20, [[0, 500, 2.5]]], [2, 'Đang sản xuất', -2, [[1, 600, 3], [4, 600, 0.5]]], [4, 'Đã đóng gói', 6, [[2, 400, 3.2]]], [1, 'Đã chốt', 30, [[3, 500, 3.5]]], [3, 'Báo giá', 45, [[0, 300, 2.6], [1, 300, 3.1]]], [8, 'Báo giá', 60, [[2, 1000, 3.05]]]].forEach(function (x, i) {
+      var so = 'DBH-' + nam + '-000' + (i + 1), t = 0; x[3].forEach(function (l, j) { var tt = l[1] * l[2]; t += tt; dd.push([so, j + 1, P[l[0]][0], l[1], l[2], tt]); });
+      don.push([so, n(-60 + i * 10), 'KH-000' + x[0], '', n(x[2]), x[1], t, 'USD', 'FOB', 'Hai Phong', '30% deposit, 70% before shipment', 30, '', '', n(-60 + i * 10), n(-3), 'sales@vidu.test', 30, i === 4 ? '' : 'ceo@vidu.test', i === 4 ? '' : i === 5 ? n(-1) : n(-58 + i * 10)]);
+    });
+    return {
+      kh: { Khach_hang: [kh].concat(ten.map(function (t, i) { return ['KH-000' + (i + 1), '', t[0], 'Người liên hệ ' + (i + 1), t[1], '', 'khach' + (i + 1) + '@example.com', '', '', '', '', '', i < 2 ? 'Cao' : '', '', t[3], t[2], '']; })), KH_theo_dong_hang: [['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Dong_san_pham', 'Trang_thai', 'Nhom_giao_dich_cu', 'Lich_su_giao_dich', 'San_pham', 'Vat_lieu', 'So_luong', 'Viec_tiep_theo', 'Ngay_ra_soat', 'Nguon_email', 'Ghi_chu', 'Ngay_hen']].concat(ten.map(function (t, i) { return ['KH-000' + (i + 1), '', t[0], t[2], t[3], '', '', '', '', '', i === 2 ? 'Hỏi phản hồi về hàng mẫu' : i === 4 ? 'Gửi lại báo giá que 3 mm' : '', '', '', '', i === 2 ? n(1) : i === 4 ? n(4) : '']; })) },
+      sp: { 'Product Master': [['SKU', 'Supplier SKU • mã NCC / mã cũ', 'Category', 'Subcategory', 'Product Name', 'Dimensions', 'Unit', 'Status', 'QA • kiểm tra', 'Shape', 'Material', 'Color', 'MOQ', 'Packing', 'Description', 'Matching SKU', 'Internal notes']].concat(P.map(function (p) { return [p[0], 'NCC-BI-MAT', 'Banneton', p[3], p[1], p[2], 'piece', 'Pending Approval', '=IF(RC[-8]="","","CHỜ DUYỆT")', { R: 'Round', L: 'Oblong', B: 'Baguette' }[/^(BN|LN)/.test(p[0]) ? p[0][3] : ''] || '', /^BN/.test(p[0]) ? 'Natural rattan' : '', '', '500', '', '', '', 'GHI-CHU-NOI-BO']; })) },
+      gd: { 'Don-ban-hang': don, 'Don-ban-hang-dong': dd },
+      ch: { Cong_ty: [['Muc', 'Gia_tri'], ['Ten_cong_ty', 'PEFSO COMPANY LIMITED'], ['Dia_chi', '71/43 Chua Boc Street, Kim Lien Ward, Hanoi, 100000, Vietnam'], ['Dien_thoai', "+84 24 62920360"], ['Email', ''], ['Website', 'www.pefso.com'], ['Ghi_chu_bao_gia', '']], Nguoi_dung: [['Email', 'Ten', 'Vai_tro', 'Trang_thai', 'Ghi_chu'], ['ceo@vidu.test', 'Giám đốc (thử)', 'CEO', 'Đang dùng', ''], ['sales@vidu.test', 'Sales (thử)', 'SALES', 'Đang dùng', ''], ['ketoan@vidu.test', 'Kế toán (thử)', 'KETOAN', 'Đang dùng', ''], ['sanxuat@vidu.test', 'Sản xuất (thử)', 'SANXUAT', 'Đang dùng', ''], ['nghi@vidu.test', 'Đã nghỉ', 'CEO', 'Ngừng', '']], Nhat_ky: [['Thoi_gian', 'Email', 'Viec', 'Ma', 'Truoc', 'Sau']] }
+    };
+  };
+})(typeof window === 'undefined' ? global : window);
