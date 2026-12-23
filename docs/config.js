@@ -1,5 +1,5 @@
-// Điền hai giá trị này theo hướng dẫn trong README.md. Cả hai đều không phải mật khẩu.
+// Cả hai giá trị đều không phải mật khẩu. Quyền xem dữ liệu do máy chủ kiểm tra.
 window.PEFSO_CAU_HINH = {
-  API_URL: "",   // địa chỉ Web app của Apps Script, kết thúc bằng /exec
-  CLIENT_ID: ""  // OAuth Client ID, kết thúc bằng .apps.googleusercontent.com
+  API_URL: "https://script.google.com/macros/s/AKfycbyj3vbFxgEn6CWJMPE0d-Tw1i7WklzgRTWkQx79JYRSFBya4qBBQPvaPAX3Ws6yGv_O/exec",
+  CLIENT_ID: "133275915218-3d13h545caej1t0lltk8s50eojnrntau.apps.googleusercontent.com"
 };
