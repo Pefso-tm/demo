@@ -109,7 +109,7 @@ Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `B
 
 File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút, app không lưu bản sao. Địa chỉ, điện thoại và ghi chú chung in trên báo giá nằm ở tab `Cong_ty` của file `PEFSO_App_Cau_hinh`.
 
-## Quyền trong bản 1.6.1
+## Quyền trong bản 1.6.2
 
 Với Sales, "có" chỉ áp dụng cho khách được giao và đơn của các khách đó.
 

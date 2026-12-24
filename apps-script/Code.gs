@@ -3,7 +3,7 @@
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  */
-var PHIEN_BAN = '1.6.1';
+var PHIEN_BAN = '1.6.2';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -737,7 +737,7 @@ var LOAI_CHI = ['Nguyên liệu', 'Gia công', 'Vận chuyển và xuất hàng'
 var CHI_CAN_DON = LOAI_CHI.slice(0, 3); // phải chọn đơn hàng hoặc ghi rõ là khoản chung
 var CHI_KIN = ['Lương', 'Thuế và bảo hiểm']; // chỉ CEO và Kế toán lập và thấy, không cần người nhận
 var CACH_TRA = ['Chuyển khoản', 'Tiền mặt', 'Theo bảng kê']; // "Theo bảng kê" chỉ dùng cho CHI_KIN
-var LOAI_NCC = ['Gia công', 'Nguyên liệu, vật tư', 'Dịch vụ', 'Khác', 'Nhân viên'];
+var LOAI_NCC = ['Gia công', 'Nguyên liệu, vật tư', 'Dịch vụ', 'Khác', 'Nhân công', 'Nhân viên']; // Nhân viên luôn đứng cuối. Nhân công: người gia công nhận lương tháng, mã GC-
 var NGAN_HANG = ['ACB', 'Agribank', 'BIDV', 'Eximbank', 'HDBank', 'LPBank', 'MB', 'MSB', 'OCB', 'Sacombank', 'SeABank', 'SHB', 'Techcombank', 'TPBank', 'VIB', 'Vietcombank', 'VietinBank', 'VPBank'];
 var LOAI_CT = { chi: ['Hóa đơn', 'Báo giá', 'Hợp đồng', 'Biên bản', 'Ảnh hàng', 'Khác'], tra: ['Ủy nhiệm chi'], ncc: ['Hợp đồng', 'Thông tin tài khoản', 'Khác'] };
 
@@ -788,7 +788,7 @@ function luuNCC(nguoi, d) {
     var b = docBang('ncc'), x = timNCC(nguoi, b, d.ncc, String(d.v)), nv = x.Loai_NCC === 'Nhân viên', ten = cau(q.Ten_cong_ty), moi = {};
     if (nguoi.vaiTro === 'SALES' && !nv) throw loi('KHONG_CO_QUYEN', 'Sales không sửa được nhà cung cấp.');
     if (nv) { if (!ceo && !laToiNCC(nguoi, x)) throw loi('KHONG_CO_QUYEN', 'Chỉ CEO hoặc chính người đó sửa được mục này.'); delete g.Email; }
-    if (!nv && (ceo || x.Duyet !== 'Đã duyệt')) { if (ten.length < 2) throw loi('DU_LIEU', 'Cần nhập tên nhà cung cấp.'); trungNCC(b, ten, d.ncc); moi.Ten_cong_ty = ten; moi.Loai_NCC = trongDS(q.Loai_NCC, LOAI_NCC.slice(0, 4), 'loại nhà cung cấp'); }
+    if (!nv && (ceo || x.Duyet !== 'Đã duyệt')) { if (ten.length < 2) throw loi('DU_LIEU', 'Cần nhập tên nhà cung cấp.'); trungNCC(b, ten, d.ncc); moi.Ten_cong_ty = ten; moi.Loai_NCC = trongDS(q.Loai_NCC, LOAI_NCC.slice(0, -1), 'loại nhà cung cấp'); }
     else if (ten && ten !== x.Ten_cong_ty) throw loi('DU_LIEU', 'Tên đã được CEO duyệt nên chỉ CEO đổi được.');
     if (ceo && q.Trang_thai !== undefined) moi.Trang_thai = trongDS(q.Trang_thai, ['Đang dùng', 'Ngừng'], 'trạng thái');
     if (x.Duyet !== 'Đã duyệt') { moi.Duyet = ceo ? 'Đã duyệt' : 'Chờ duyệt'; moi.Ly_do_tra = ''; if (ceo) { moi.Nguoi_duyet = nguoi.email; moi.Ngay_duyet = homNay(); } }
@@ -801,7 +801,7 @@ function luuNCC(nguoi, d) {
   if (ten.length < 2) throw loi('DU_LIEU', 'Cần nhập tên nhà cung cấp.');
   return khoa(function () {
     var b = docBang('ncc'), o = {}; if (loaiN !== 'Nhân viên') trungNCC(b, ten); else if (b.dong.some(function (x) { return laToiNCC(nguoi, x); })) throw loi('TRUNG', 'Bạn đã có trong danh sách người nhận. Hãy sửa mục cũ.');
-    Object.keys(g).forEach(function (c) { o[c] = chu(g[c]); }); o.Ma_NCC = maTiep(b.dong, 'Ma_NCC', 'NCC-', 4); o.Ten_cong_ty = chu(ten); o.Loai_NCC = loaiN; o.Trang_thai = 'Đang dùng'; o.Duyet = ceo ? 'Đã duyệt' : 'Chờ duyệt'; o.Nguoi_them = chu(nguoi.phuTrach);
+    Object.keys(g).forEach(function (c) { o[c] = chu(g[c]); }); o.Ma_NCC = maTiep(b.dong, 'Ma_NCC', loaiN === 'Nhân công' ? 'GC-' : 'NCC-', 4); o.Ten_cong_ty = chu(ten); o.Loai_NCC = loaiN; o.Trang_thai = 'Đang dùng'; o.Duyet = ceo ? 'Đã duyệt' : 'Chờ duyệt'; o.Nguoi_them = chu(nguoi.phuTrach);
     if (ceo) { o.Nguoi_duyet = chu(nguoi.email); o.Ngay_duyet = homNay(); }
     themDong(b, o); ghiNhatKy(nguoi, 'Thêm nhà cung cấp', o.Ma_NCC, '', JSON.stringify([ten, loaiN, o.Duyet])); if (tk) themTK(nguoi, docBang('taiKhoan'), o.Ma_NCC, tk);
     return { ncc: o.Ma_NCC, goi: taiChi(nguoi) };
