@@ -3,7 +3,7 @@
   function o(v) {
     if (typeof v !== 'string') return v;
     if (v[0] === "'") return v.slice(1);
-    if (/^\d{4}-\d\d-\d\d$/.test(v)) return new Date(v + 'T00:00:00Z');
+    if (/^\d{4}-\d\d-\d\d$/.test(v)) return new Date(v + 'T00:00:00+07:00'); // như Google thật: ngày trả về theo múi giờ của dự án (giờ Việt Nam), dù file khai GMT
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
     if (v[0] === '+' ) return '#ERROR!';
     return v;
@@ -48,7 +48,7 @@
   };
   /* Dữ liệu hư cấu: tên khách, email và giá đều không có thật. */
   G.duLieuThu = function (nay) {
-    function n(k) { return new Date(Date.parse(nay) + k * 864e5); }
+    function n(k) { return new Date(Date.parse(nay + 'T00:00:00+07:00') + k * 864e5); }
     var kh = ['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Nguoi_lien_he', 'Thi_truong', 'Vai_tro', 'Email', 'Email_khac', 'Dien_thoai', 'WhatsApp', 'Xac_minh_WhatsApp', 'Link_WhatsApp', 'Muc_uu_tien', 'Nguoi_phu_trach', 'Trang_thai', 'Dong_san_pham', 'Ghi_chu'];
     var ten = [['Bakkerij Voorbeeld', 'Hà Lan', 'Banneton', 'Đã mua'], ['Example Bakes Ltd', 'Anh', 'Banneton', 'Đã đặt đơn'], ['Panadería Ejemplo', 'Tây Ban Nha', 'Banneton', 'Mẫu'], ['Demo Fragrance Co', 'Mỹ', 'Que mây', 'Đã mua'], ['Muster Duft GmbH', 'Đức', 'Que mây', 'Hỏi hàng'], ['Sample Garden Pty', 'Úc', 'Tre', 'Hỏi hàng'], ['Atelier Exemple', 'Pháp', 'Khác', 'Hỏi hàng'], ['Test Kitchen Supply', 'Canada', 'Banneton', 'Hỏi hàng']];
     var P = [['BN-R185-01', 'Round banneton', 'Ø18.5 × H8 cm', 'Basket'], ['BN-R220-01', 'Round banneton', 'Ø22 × H9 cm', 'Basket'], ['BN-L310-01', 'Oblong banneton', '31 × 13 × H7 cm', 'Basket'], ['BN-B380-01', 'Baguette banneton', '38 × 10 × H7 cm', 'Basket'], ['LN-R220-01', 'Round liner', 'Ø22 cm', 'Liner'], ['LN-L310-01', 'Oblong liner', '31 × 13 cm', 'Liner'], ['AC-BS150-01', 'Bench scraper', '15 × 11 cm', 'Accessory'], ['AC-FS120-01', 'Bowl scraper', '12 × 9 cm', 'Accessory']];

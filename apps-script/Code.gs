@@ -3,7 +3,7 @@
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  */
-var PHIEN_BAN = '1.4.0';
+var PHIEN_BAN = '1.4.1';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -123,15 +123,17 @@ function can(nguoi, ds) { if (ds.indexOf(nguoi.vaiTro) < 0) throw loi('KHONG_CO_
 function moBang(ten) {
   var b = BANG[ten], f = SpreadsheetApp.openById(thuocTinh(b.file)), s = f.getSheetByName(b.tab);
   if (!s) throw loi('THIEU_BANG', 'Không tìm thấy tab "' + b.tab + '".');
-  return { s: s, mui: f.getSpreadsheetTimeZone() };
+  return { s: s };
 }
+// Google trả ô ngày theo múi giờ của dự án Apps Script, không theo múi giờ khai trong file. Đọc theo múi giờ của file thì file khai GMT bị lùi một ngày.
+var MUI_GIO = 'Asia/Ho_Chi_Minh';
 function docBang(ten) {
   var m = moBang(ten), v = m.s.getDataRange().getValues(), cot = v[0].map(function (x) { return String(x).trim(); }), dong = [];
   (COT[ten] || []).forEach(function (c) { if (cot.indexOf(c) < 0) throw loi('THIEU_COT', 'Tab "' + BANG[ten].tab + '" thiếu cột "' + c + '". Có người đã đổi tên hoặc xóa cột.'); });
   for (var i = 1; i < v.length; i++) {
     if (v[i][0] === '' || v[i][0] == null) continue;
     var o = { _hang: i + 1 };
-    cot.forEach(function (c, j) { if (c) o[c] = v[i][j] instanceof Date ? Utilities.formatDate(v[i][j], m.mui, 'yyyy-MM-dd') : v[i][j]; });
+    cot.forEach(function (c, j) { if (c) o[c] = v[i][j] instanceof Date ? Utilities.formatDate(v[i][j], MUI_GIO, 'yyyy-MM-dd') : v[i][j]; });
     dong.push(o);
   }
   return { s: m.s, cot: cot, dong: dong };

@@ -40,6 +40,11 @@ T('tạo đơn: máy chủ tự tính tiền, bỏ qua tổng do trình duyệt 
   [[{ SKU: 'LẠ', 'Số lượng': 1, 'Đơn giá': 1 }], [{ SKU: 'BN-R185-01', 'Số lượng': -1, 'Đơn giá': 1 }], [{ SKU: 'BN-R185-01', 'Số lượng': 1.5, 'Đơn giá': 1 }], [{ SKU: 'BN-R185-01', 'Số lượng': 1, 'Đơn giá': '' }], []].forEach(d => ma(sales('luuDon', G({}, d)), 'DU_LIEU'));
   ma(sales('luuDon', G({ 'Mã KH': 'KH-9999' })), 'DU_LIEU');
 });
+T('ngày đọc lại từ Sheet đúng ngày đã ghi; đơn vừa lưu duyệt giá được ngay, không phải tải lại', () => {
+  const x = Đ(don['Số']); assert.strictEqual(x['Ngày'], nay); assert.strictEqual(x['Ngày giao dự kiến'], '2027-01-20'); assert.strictEqual(x['Ngày sửa'], nay);
+  const r = sales('luuDon', G({ 'Ngày giao dự kiến': '2027-01-20' })); ma(r, 'OK'); const s = r.data.don['Số'], y = ceo('duyetGia', { ma: s, v: r.data.don._v }); ma(y, 'OK'); assert.strictEqual(y.data.don._v, Đ(s)._v); assert.strictEqual(Đ(s)['Ngày duyệt'], nay);
+  tab('gd', 'Don-ban-hang').pop(); tab('gd', 'Don-ban-hang-dong').splice(-r.data.donDong.length);
+});
 T('sửa đơn: thay dòng hàng, không mất hay nhân đôi, không đụng đơn khác', () => {
   const kh = tab('gd', 'Don-ban-hang-dong').length; const r = sales('luuDon', G({}, null, { ma: don['Số'], v: don._v })); ma(r, 'OK'); assert.strictEqual(tab('gd', 'Don-ban-hang-dong').length, kh - 1);
   assert.strictEqual(D(ceo).donDong.filter(l => l['Số đơn'] === don['Số']).length, 1); assert.strictEqual(r.data.don._v, Đ(don['Số'])._v); ma(sales('luuDon', G({}, null, { ma: don['Số'], v: don._v })), 'DA_DOI'); don = r.data.don;
@@ -70,7 +75,7 @@ T('túi PVC: mã PV đúng dòng PVC, khách quan tâm Túi PVC', () => {
 });
 const V = m => Đ(m)._v, qua = (m, ...b) => b.forEach(sang => { if (sang === 'Đã chốt') ma(ceo('duyetGia', { ma: m, v: V(m) }), 'OK'); ma(ceo('chuyenTrangThai', { ma: m, v: V(m), sang }), 'OK'); });
 const taoDon = (them, dong) => { const r = sales('luuDon', G(them || {}, dong)); ma(r, 'OK'); return r.data.don['Số']; };
-const hang = m => tab('gd', 'Don-ban-hang').find(r => r[0] === m), o = (m, c) => hang(m)[tab('gd', 'Don-ban-hang')[0].indexOf(c)], lui = k => new Date(Date.parse(nay) - k * 864e5);
+const hang = m => tab('gd', 'Don-ban-hang').find(r => r[0] === m), o = (m, c) => hang(m)[tab('gd', 'Don-ban-hang')[0].indexOf(c)], lui = k => new Date(Date.parse(nay + 'T00:00:00+07:00') - k * 864e5);
 T('số PO: CEO và Sales sửa được cả khi đã chốt, không mất duyệt giá, không thành công thức', () => {
   const m = taoDon({ 'PO khách': '00123' }), po = (u, x, v) => u('luuPO', { ma: m, v: v || V(m), po: x }); assert.strictEqual(o(m, 'PO khách'), '00123');
   ma(sales('luuDon', G({}, null, { ma: m, v: V(m) })), 'OK'); assert.strictEqual(Đ(m)['PO khách'], '00123'); // app cũ không gửi PO: giữ nguyên
