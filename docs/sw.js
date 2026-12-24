@@ -1,6 +1,6 @@
 /* Giúp app cài được và mở nhanh. Chỉ giữ giao diện, không giữ dữ liệu khách hay giá.
    Luôn lấy bản mới trên mạng trước, mất mạng mới dùng bản đã giữ. */
-var KHO = 'pefso-giao-dien-4';
+var KHO = 'pefso-giao-dien-5';
 var FILE = ['./', 'style.css', 'config.js', 'bao-gia.js', 'app.js', 'logo.png', 'logo-trang.png', 'manifest.webmanifest', 'icon/icon-192.png', 'phong/vietnamese-400.woff2', 'phong/latin-ext-400.woff2', 'phong/latin-400.woff2', 'phong/vietnamese-600.woff2', 'phong/latin-ext-600.woff2', 'phong/latin-600.woff2', 'pdf/jspdf.umd.min.js', 'pdf/phong-chu.js'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(KHO).then(function (c) { return c.addAll(FILE.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf('pefso-giao-dien-') === 0 && x !== KHO; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); })); });

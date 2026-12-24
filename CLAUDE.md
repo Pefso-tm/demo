@@ -37,6 +37,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Trạng thái đơn, đi từng bước: Báo giá, Đã chốt, Đang sản xuất, Đã đóng gói, Đã xuất giao, Đã thu tiền, Đóng. Ai được chuyển bước nào: xem `DUOC_CHUYEN`. Chỉ CEO được lùi bước.
 - Số đơn `DBH-2026-0001`, mã khách `KH-0001`, do máy chủ cấp.
 - Mã sản phẩm `XX-<kiểu và cỡ>-NN`: Banneton dùng `BN` (rổ), `LN` (lót), `AC` (phụ kiện); que mây `RT`; tre `BM`; túi PVC `PV`. Không dùng tiền tố `PF`.
+- Chỉ có 4 nhóm hàng, lấy theo cột `Category`: `Banneton` (rổ, lót và mọi phụ kiện làm bánh), `Rattan` (que khuếch tán), `Bamboo` (bát tre), `PVC` (túi PVC). Không thêm nhóm khác. `Subcategory` chỉ là loại chi tiết, không dùng làm nhóm hay bộ lọc.
 - Sản phẩm thêm từ app luôn là `Draft`, duyệt trong file Product Master.
 - Báo giá có hiệu lực 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá. Hết hiệu lực thì không chốt được, CEO duyệt lại là tính lại từ hôm đó.
 - Hủy đơn chỉ ghi `Ngày hủy`, `Người hủy`, `Lý do hủy`; `Trạng thái` giữ bước lúc hủy. Đếm hay lọc đơn phải loại đơn có `Ngày hủy`.
