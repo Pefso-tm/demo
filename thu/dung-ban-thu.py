@@ -5,7 +5,7 @@ R=lambda p:open(p,encoding='utf-8').read()
 logo='data:image/png;base64,'+base64.b64encode(open('docs/logo.png','rb').read()).decode()
 noi='''
 (function(){
-  var nay=new Date(Date.now()+252e5).toISOString().slice(0,10),g=taoGoogle(duLieuThu(nay),{SHEET_KH:'kh',SHEET_SP:'sp',SHEET_GD:'gd',SHEET_CH:'ch',CLIENT_ID:'thu'});
+  var nay=new Date(Date.now()+252e5).toISOString().slice(0,10),g=taoGoogle(duLieuThu(nay),{SHEET_KH:'kh',SHEET_SP:'sp',SHEET_GD:'gd',SHEET_KHSX:'kx',SHEET_CH:'ch',CLIENT_ID:'thu'});
   var api=(function(SpreadsheetApp,PropertiesService,CacheService,LockService,ContentService,UrlFetchApp,Utilities){%s
   ;return doPost})(g.SpreadsheetApp,g.PropertiesService,g.CacheService,g.LockService,g.ContentService,g.UrlFetchApp,g.Utilities);
   window.PEFSO_MAY_CHU_THU=function(t){return new Promise(function(k){setTimeout(function(){k(api({postData:{contents:t}}).t)},250)})};

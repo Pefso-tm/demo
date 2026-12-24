@@ -29,9 +29,10 @@ Làm bằng tài khoản Google sở hữu các file Sheet.
 | `SHEET_KH` | mã file Customers |
 | `SHEET_SP` | mã file Product Master |
 | `SHEET_GD` | mã file Giao dịch |
+| `SHEET_KHSX` | mã file Kế hoạch sản xuất |
 | `CLIENT_ID` | Client ID ở bước 1 |
 
-5. Chọn hàm `caiDat`, bấm Run và cấp quyền. Hàm này tạo file `PEFSO_App_Cau_hinh`, thêm ba cột `Hiệu lực (ngày)`, `Duyệt giá`, `Ngày duyệt` vào cuối tab `Don-ban-hang` nếu chưa có, rồi in số dòng đọc được.
+5. Chọn hàm `caiDat`, bấm Run và cấp quyền. Hàm này tạo file `PEFSO_App_Cau_hinh`, thêm các cột app cần vào cuối tab `Don-ban-hang` nếu chưa có (`Hiệu lực (ngày)`, `Duyệt giá`, `Ngày duyệt`, `PO khách`, `Ngày hủy`, `Người hủy`, `Lý do hủy`), thêm lựa chọn `PVC` và `Túi PVC` vào danh sách chọn sẵn của Product Master và Customers, rồi in số dòng đọc được.
 6. Bấm Deploy, New deployment, Web app. Execute as: **Me**. Who has access: **Anyone**. Chép địa chỉ kết thúc bằng `/exec`.
 
 "Anyone" cho phép trình duyệt gọi tới máy chủ. Máy chủ vẫn từ chối mọi yêu cầu không có phiên đăng nhập hợp lệ. Nếu không thấy lựa chọn "Anyone", quản trị viên Google Workspace đang chặn.
@@ -55,23 +56,31 @@ Mỗi máy đăng nhập một lần dùng được 7 ngày. App cần mạng đ
 
 ## Duyệt giá
 
-Sales lưu báo giá, CEO bấm "Duyệt giá", sau đó mới tải PDF và gửi khách được. Sửa báo giá đã duyệt thì phải duyệt lại. Hiệu lực mặc định 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá.
+Sales lưu báo giá, CEO bấm "Duyệt giá", sau đó mới tải PDF và gửi khách được. Sửa báo giá đã duyệt thì phải duyệt lại. Hiệu lực mặc định 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá. Hết hiệu lực thì không chốt được đơn, CEO duyệt lại thì hiệu lực tính lại từ hôm đó.
+
+## Giao nhiều đợt và hủy đơn
+
+- Đơn đã chốt chia được nhiều đợt giao, mỗi đợt có ngày và số lượng dự kiến, rồi ngày và số lượng thật. Giao một lần thì không cần chia đợt.
+- Đơn có chia đợt phải giao đủ mới chuyển sang "Đã xuất giao". Khách đồng ý nhận thiếu thì chỉ CEO chuyển được.
+- Hủy đơn phải ghi lý do, không xóa dữ liệu. Đơn đã giao một phần thì không hủy được.
 
 ## Mã sản phẩm
 
-Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `BM`. Máy chủ từ chối mã sai đầu.
+Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `BM`. Túi PVC: `PV`. Máy chủ từ chối mã sai đầu.
 
 ## Dữ liệu được lưu ở đâu
 
 | Việc trong app | Ghi vào |
 |---|---|
 | Lưu báo giá, đơn | file Giao dịch, tab `Don-ban-hang` và `Don-ban-hang-dong` |
+| Số PO, hủy đơn | file Giao dịch, tab `Don-ban-hang` |
+| Đợt giao hàng | file Kế hoạch sản xuất, tab `Giao-hang`. App không ghi vào cột tiêu đề cam |
 | Thêm, sửa khách | file Customers, tab `Khach_hang` và `KH_theo_dong_hang` |
 | Thêm sản phẩm | file Product Master, tab `Product Master`, trạng thái `Draft` |
 
 File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút, app không lưu bản sao. Địa chỉ, điện thoại và ghi chú chung in trên báo giá nằm ở tab `Cong_ty` của file `PEFSO_App_Cau_hinh`.
 
-## Quyền trong bản 1
+## Quyền trong bản 1.4
 
 | Việc | CEO | Sales | Kế toán | Sản xuất |
 |---|---|---|---|---|
@@ -84,7 +93,13 @@ File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút,
 | Tải, gửi báo giá PDF (chỉ sau khi CEO duyệt) | có | có | có | |
 | Chốt đơn | có | | | |
 | Đang sản xuất, Đã đóng gói | có | | | có |
-| Đã xuất giao | có | có | | có |
+| Đã xuất giao | có | | | có |
+| Nhập, sửa số PO của khách | có | có | xem | xem |
+| Đặt, sửa, bỏ đợt giao dự kiến | có | có | xem | có |
+| Ghi ngày và số giao thật | có | xem | xem | có |
+| Hủy báo giá | có | có | | |
+| Hủy đơn đã chốt, khôi phục đơn đã hủy | có | | | |
+| Xem lý do hủy | có | có | có | |
 | Đã thu tiền, Đóng | có | | có | |
 | Đưa đơn về bước trước | có | | | |
 

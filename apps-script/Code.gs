@@ -1,9 +1,9 @@
 /**
  * PEFSO App: phần máy chủ. Chạy trong Google Apps Script, đọc và ghi vào các file Google Sheet gốc.
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
- * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
+ * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  */
-var PHIEN_BAN = '1.3.0';
+var PHIEN_BAN = '1.4.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -11,15 +11,16 @@ var TRANG_THAI_DON = ['Báo giá', 'Đã chốt', 'Đang sản xuất', 'Đã đ
 // Vai trò được chuyển đơn SANG trạng thái này. CEO luôn được, và là người duy nhất chốt giá.
 var DUOC_CHUYEN = {
   'Đã chốt': ['CEO'], 'Đang sản xuất': ['CEO', 'SANXUAT'], 'Đã đóng gói': ['CEO', 'SANXUAT'],
-  'Đã xuất giao': ['CEO', 'SANXUAT', 'SALES'], 'Đã thu tiền': ['CEO', 'KETOAN'], 'Đóng': ['CEO', 'KETOAN']
+  'Đã xuất giao': ['CEO', 'SANXUAT'], 'Đã thu tiền': ['CEO', 'KETOAN'], 'Đóng': ['CEO', 'KETOAN']
 };
-var DONG_SP = ['Banneton', 'Que mây', 'Tre', 'Khác'];
+var DANG_LAM = ['Đã chốt', 'Đang sản xuất', 'Đã đóng gói']; // các bước được đặt đợt giao và ghi giao hàng
+var DONG_SP = ['Banneton', 'Que mây', 'Tre', 'Túi PVC', 'Khác'];
 var TRANG_THAI_KH = ['Hỏi hàng', 'Mẫu', 'Đã đặt đơn', 'Đã mua', 'Cần xác minh'];
 var TIEN_TE = ['USD', 'EUR', 'VND'];
 var INCOTERMS = ['EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
 
-var NHOM_SP = ['Banneton', 'Rattan', 'Bamboo'];
-var DAU_MA = { Banneton: ['BN', 'LN', 'AC'], Rattan: ['RT'], Bamboo: ['BM'] };
+var NHOM_SP = ['Banneton', 'Rattan', 'Bamboo', 'PVC'];
+var DAU_MA = { Banneton: ['BN', 'LN', 'AC'], Rattan: ['RT'], Bamboo: ['BM'], PVC: ['PV'] };
 // Thông tin in trên báo giá. caiDat() ghi vào tab Cong_ty; sau đó sửa ở tab đó, không sửa ở đây.
 var CONG_TY = [
   ['Ten_cong_ty', 'PEFSO COMPANY LIMITED'], ['Dia_chi', '71/43 Chua Boc Street, Kim Lien Ward, Hanoi, 100000, Vietnam'],
@@ -33,6 +34,7 @@ var BANG = {
   sanPham: { file: 'SHEET_SP', tab: 'Product Master' },
   don: { file: 'SHEET_GD', tab: 'Don-ban-hang' },
   donDong: { file: 'SHEET_GD', tab: 'Don-ban-hang-dong' },
+  giaoHang: { file: 'SHEET_KHSX', tab: 'Giao-hang' },
   nguoiDung: { file: 'SHEET_CH', tab: 'Nguoi_dung' },
   congTy: { file: 'SHEET_CH', tab: 'Cong_ty' },
   nhatKy: { file: 'SHEET_CH', tab: 'Nhat_ky' }
@@ -43,13 +45,15 @@ var COT = {
   khachDong: ['Ma_KH', 'Dong_san_pham', 'Trang_thai', 'Lich_su_giao_dich', 'San_pham', 'So_luong', 'Viec_tiep_theo', 'Ngay_hen'],
   sanPham: ['SKU', 'Category', 'Subcategory', 'Product Name', 'Dimensions', 'Unit', 'Status', 'Shape', 'Material', 'Color', 'MOQ', 'Packing', 'Description', 'Matching SKU'],
   nguoiDung: ['Email', 'Ten', 'Vai_tro', 'Trang_thai'],
-  don: ['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt'],
-  donDong: ['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền']
+  don: ['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt', 'PO khách', 'Ngày hủy', 'Người hủy', 'Lý do hủy'],
+  donDong: ['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền'],
+  // Tab Giao-hang còn hai cột công thức (tiêu đề cam) SKU và Tiến độ: không khai ở đây, app không đọc và không ghi.
+  giaoHang: ['Số đơn', 'Dòng', 'Đợt', 'Ngày dự kiến', 'SL dự kiến', 'Ngày giao thật', 'SL giao thật', 'Số chứng từ', 'Ghi chú', 'Ngày sửa', 'Người sửa']
 };
 var COT_THEO_VAI_TRO = {
   SANXUAT: {
     khach: ['Ma_KH', 'Ten_cong_ty', 'Thi_truong'], khachDong: [],
-    don: ['Số', 'Ngày', 'Mã KH', 'Ngày giao dự kiến', 'Trạng thái', 'Incoterms', 'Nơi giao', 'Ngày sửa', 'Người sửa'],
+    don: ['Số', 'Ngày', 'Mã KH', 'Ngày giao dự kiến', 'Trạng thái', 'Incoterms', 'Nơi giao', 'Ngày sửa', 'Người sửa', 'PO khách', 'Ngày hủy', 'Người hủy'], // không có Lý do hủy: lý do có thể nhắc tới giá
     donDong: ['Số đơn', 'Dòng', 'SKU', 'Số lượng']
   }
 };
@@ -72,7 +76,7 @@ function doPost(e) {
     return traLoi({ ok: false, ma: err.ma || 'LOI_MAY_CHU', trung: err.trung, loi: err.ma ? err.message : 'Máy chủ gặp lỗi. Dữ liệu vừa nhập có thể chưa được lưu, hãy tải lại rồi kiểm tra.' });
   }
 }
-var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
+var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
 
 function traLoi(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function loi(ma, thongBao) { var e = new Error(thongBao); e.ma = ma; return e; }
@@ -159,10 +163,10 @@ function locDong(nguoi, ten, o) { var r = ten === 'donDong' || ten === 'sanPham'
 function taiDuLieu(nguoi) {
   var kq = {
     nguoi: { email: nguoi.email, ten: nguoi.ten, vaiTro: nguoi.vaiTro, tenVaiTro: VAI_TRO[nguoi.vaiTro], vaiThat: nguoi.vaiThat }, homNay: homNay(), phienBan: PHIEN_BAN,
-    danhMuc: { trangThaiDon: TRANG_THAI_DON, duocChuyen: DUOC_CHUYEN, dongSP: DONG_SP, trangThaiKH: TRANG_THAI_KH, tienTe: TIEN_TE, incoterms: INCOTERMS, nhomSP: NHOM_SP, dauMa: DAU_MA, hieuLuc: HIEU_LUC }
+    danhMuc: { trangThaiDon: TRANG_THAI_DON, duocChuyen: DUOC_CHUYEN, dongSP: DONG_SP, trangThaiKH: TRANG_THAI_KH, tienTe: TIEN_TE, incoterms: INCOTERMS, nhomSP: NHOM_SP, dauMa: DAU_MA, hieuLuc: HIEU_LUC, dangLam: DANG_LAM }
   };
   if (nguoi.vaiTro !== 'SANXUAT') { kq.congTy = {}; docBang('congTy').dong.forEach(function (d) { kq.congTy[d.Muc] = d.Gia_tri; }); }
-  ['khach', 'khachDong', 'sanPham', 'don', 'donDong'].forEach(function (t) {
+  ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'giaoHang'].forEach(function (t) {
     kq[t] = cotDuocXem(nguoi, t).length ? docBang(t).dong.map(function (o) { return locDong(nguoi, t, o); }) : [];
   });
   return kq;
@@ -276,6 +280,15 @@ function luuSanPham(nguoi, d) {
 }
 
 /* ---------- Đơn hàng ---------- */
+function timDon(b, ma, v) {
+  var cu = b.dong.filter(function (r) { return r['Số'] === ma; })[0];
+  if (!cu) throw loi('KHONG_THAY', 'Không tìm thấy đơn ' + ma + '.');
+  if (v !== undefined && phienBanDong('don', cu) !== v) throw loi('DA_DOI', 'Đơn này vừa được người khác sửa. Hãy tải lại để xem bản mới.');
+  return cu;
+}
+function chuaHuy(cu) { if (cu['Ngày hủy']) throw loi('DA_HUY', 'Đơn ' + cu['Số'] + ' đã hủy. CEO khôi phục đơn rồi mới làm tiếp được.'); return cu; }
+// Báo giá dùng được đến hết ngày "Valid until" in trên PDF: ngày duyệt + số ngày hiệu lực.
+function hetHieuLuc(o) { return new Date(Date.parse(o['Ngày duyệt']) + (Number(o['Hiệu lực (ngày)']) || HIEU_LUC) * 864e5).toISOString().slice(0, 10) < homNay(); }
 function kiemNgay(s, ten) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s), t = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); if (!m || t.getUTCDate() !== +m[3] || t.getUTCMonth() !== m[2] - 1) throw loi('DU_LIEU', ten + ' không đúng.'); return s; }
 function so(v, ten, min) { var n = typeof v === 'number' ? v : Number(String(v).trim() || NaN); if (!isFinite(n) || n < min) throw loi('DU_LIEU', ten + ' không đúng.'); return n; }
 function luuDon(nguoi, d) {
@@ -303,15 +316,14 @@ function luuDon(nguoi, d) {
     if (hl % 1 || hl > 365) throw loi('DU_LIEU', 'Số ngày hiệu lực phải là số nguyên từ 1 đến 365.');
     tong = Math.round((tong + (phi || 0)) * tron) / tron;
     var b = docBang('don'), bd = docBang('donDong'), nay = homNay();
-    var o = { 'Mã KH': x['Mã KH'], 'Số báo giá': String(x['Số báo giá'] || '').trim(), 'Ngày giao dự kiến': x['Ngày giao dự kiến'] ? kiemNgay(x['Ngày giao dự kiến'], 'Ngày giao') : '', 'Tổng tiền': tong, 'Tiền tệ': tien, 'Incoterms': x['Incoterms'] || '', 'Nơi giao': String(x['Nơi giao'] || '').trim(), 'Điều khoản thanh toán': String(x['Điều khoản thanh toán'] || '').trim(), 'Tỷ lệ đặt cọc (%)': coc, 'Phí vận chuyển': phi, 'Ngày sửa': nay, 'Người sửa': nguoi.email, 'Hiệu lực (ngày)': hl, 'Duyệt giá': '', 'Ngày duyệt': '' }; // sửa là phải duyệt lại
-    var ghi = {}; Object.keys(o).forEach(function (c) { ghi[c] = ['Số báo giá', 'Nơi giao', 'Điều khoản thanh toán', 'Người sửa'].indexOf(c) >= 0 ? chu(o[c]) : o[c]; });
+    var o = { 'Mã KH': x['Mã KH'], 'Số báo giá': String(x['Số báo giá'] || '').trim(), 'Ngày giao dự kiến': x['Ngày giao dự kiến'] ? kiemNgay(x['Ngày giao dự kiến'], 'Ngày giao') : '', 'Tổng tiền': tong, 'Tiền tệ': tien, 'Incoterms': x['Incoterms'] || '', 'Nơi giao': String(x['Nơi giao'] || '').trim(), 'Điều khoản thanh toán': String(x['Điều khoản thanh toán'] || '').trim(), 'Tỷ lệ đặt cọc (%)': coc, 'Phí vận chuyển': phi, 'Ngày sửa': nay, 'Người sửa': nguoi.email, 'Hiệu lực (ngày)': hl, 'Duyệt giá': '', 'Ngày duyệt': '', 'PO khách': kiemPO(x['PO khách']) }; // sửa là phải duyệt lại
+    var ghi = {}; Object.keys(o).forEach(function (c) { ghi[c] = ['Số báo giá', 'Nơi giao', 'Điều khoản thanh toán', 'Người sửa', 'PO khách'].indexOf(c) >= 0 ? chu(o[c]) : o[c]; });
     var soDon = d.ma, cu = null, cuDong = [];
     if (soDon) {
-      cu = b.dong.filter(function (r) { return r['Số'] === soDon; })[0];
-      if (!cu) throw loi('KHONG_THAY', 'Không tìm thấy đơn ' + soDon + '.');
-      if (phienBanDong('don', cu) !== d.v) throw loi('DA_DOI', 'Đơn này vừa được người khác sửa. Hãy tải lại để xem bản mới.');
+      cu = chuaHuy(timDon(b, soDon, String(d.v)));
       if (cu['Trạng thái'] !== 'Báo giá') throw loi('DA_CHOT', 'Đơn đã chốt nên không sửa được nữa. CEO có thể đưa đơn về "Báo giá" để sửa.');
       cuDong = bd.dong.filter(function (r) { return r['Số đơn'] === soDon; });
+      if (x['PO khách'] === undefined) { delete ghi['PO khách']; o['PO khách'] = cu['PO khách']; } // app bản cũ không gửi PO thì giữ nguyên
       ghiO(b, cu._hang, ghi);
       o['Số'] = soDon; o['Ngày'] = cu['Ngày']; o['Trạng thái'] = cu['Trạng thái'];
     } else {
@@ -333,6 +345,7 @@ function duyetGia(nguoi, d) {
     var b = docBang('don'), cu = b.dong.filter(function (r) { return r['Số'] === d.ma; })[0];
     if (!cu) throw loi('KHONG_THAY', 'Không tìm thấy đơn ' + d.ma + '.');
     if (phienBanDong('don', cu) !== d.v) throw loi('DA_DOI', 'Báo giá này vừa được người khác sửa. Hãy tải lại để xem bản mới rồi duyệt.');
+    chuaHuy(cu);
     if (cu['Trạng thái'] !== 'Báo giá') throw loi('DU_LIEU', 'Chỉ duyệt giá khi đơn còn ở bước Báo giá.');
     cu['Duyệt giá'] = nguoi.email; cu['Ngày duyệt'] = homNay();
     ghiO(b, cu._hang, { 'Duyệt giá': chu(nguoi.email), 'Ngày duyệt': cu['Ngày duyệt'] });
@@ -342,24 +355,182 @@ function duyetGia(nguoi, d) {
 }
 function chuyenTrangThai(nguoi, d) {
   return khoa(function () {
-    var b = docBang('don'), cu = b.dong.filter(function (r) { return r['Số'] === d.ma; })[0];
-    if (!cu) throw loi('KHONG_THAY', 'Không tìm thấy đơn ' + d.ma + '.');
+    var b = docBang('don'), cu = chuaHuy(timDon(b, d.ma));
     if (phienBanDong('don', cu) !== d.v) throw loi('DA_DOI', 'Đơn này vừa được người khác sửa. Hãy tải lại để xem bản mới.');
     var i = TRANG_THAI_DON.indexOf(cu['Trạng thái']), j = TRANG_THAI_DON.indexOf(d.sang);
     if (i < 0 || j < 0 || Math.abs(j - i) !== 1) throw loi('DU_LIEU', 'Đơn chỉ chuyển được từng bước một.');
     can(nguoi, j > i ? DUOC_CHUYEN[d.sang] : ['CEO']);
     if (d.sang === 'Đã chốt' && !cu['Duyệt giá']) throw loi('CHUA_DUYET', 'Cần duyệt giá trước khi chốt đơn.');
+    if (d.sang === 'Đã chốt' && j > i && (!cu['Ngày duyệt'] || hetHieuLuc(cu))) throw loi('HET_HIEU_LUC', 'Báo giá đã hết hiệu lực nên không chốt được. Hãy duyệt lại giá, hiệu lực sẽ tính lại từ hôm nay.');
+    var thieu = '';
+    if (d.sang === 'Đã xuất giao' && j > i) {
+      thieu = conThieu(d.ma);
+      if (thieu && !(nguoi.vaiTro === 'CEO' && d.nhanThieu === true)) throw loi('CHUA_GIAO_DU', 'Đơn chưa giao đủ: ' + thieu + '. Hãy ghi số giao thật. Nếu khách đồng ý nhận thiếu thì CEO chuyển.');
+    }
+    if (d.sang === 'Báo giá' && dotCua(docBang('giaoHang'), d.ma).length) throw loi('CO_DOT_GIAO', 'Đơn đang có đợt giao hàng nên không đưa về Báo giá được. Hãy bỏ các đợt chưa giao trước.');
     var truoc = cu['Trạng thái']; cu['Trạng thái'] = d.sang; cu['Ngày sửa'] = homNay(); cu['Người sửa'] = nguoi.email;
     ghiO(b, cu._hang, { 'Trạng thái': d.sang, 'Ngày sửa': cu['Ngày sửa'], 'Người sửa': chu(nguoi.email) });
-    ghiNhatKy(nguoi, 'Chuyển trạng thái đơn', d.ma, truoc, d.sang);
+    ghiNhatKy(nguoi, 'Chuyển trạng thái đơn', d.ma, truoc, d.sang + (thieu ? ' (khách nhận thiếu: ' + thieu + ')' : ''));
+    return { don: locDong(nguoi, 'don', cu) };
+  });
+}
+function kiemPO(v) { v = String(v == null ? '' : v).trim(); if (v.length > 100) throw loi('DU_LIEU', 'Số PO không quá 100 ký tự.'); return v; }
+/* Sửa riêng số PO: không đụng giá nên không phải duyệt lại, dùng được cả khi đơn đã chốt. */
+function luuPO(nguoi, d) {
+  can(nguoi, ['CEO', 'SALES']); var po = kiemPO(d.po);
+  return khoa(function () {
+    var b = docBang('don'), cu = chuaHuy(timDon(b, d.ma, String(d.v))), truoc = String(cu['PO khách']);
+    if (truoc !== po) {
+      cu['PO khách'] = po; cu['Ngày sửa'] = homNay(); cu['Người sửa'] = nguoi.email;
+      ghiO(b, cu._hang, { 'PO khách': chu(po), 'Ngày sửa': cu['Ngày sửa'], 'Người sửa': chu(nguoi.email) });
+      ghiNhatKy(nguoi, 'Sửa PO khách', d.ma, truoc, po);
+    }
+    return { don: locDong(nguoi, 'don', cu) };
+  });
+}
+/* Hủy đơn: chỉ đánh dấu, không xóa gì. Đơn giữ nguyên bước lúc bị hủy để khôi phục được. */
+function huyDon(nguoi, d) {
+  can(nguoi, ['CEO', 'SALES']);
+  var lyDo = String(d.lyDo == null ? '' : d.lyDo).trim().slice(0, 1000);
+  if (lyDo.length < 3) throw loi('DU_LIEU', 'Cần ghi lý do hủy đơn.');
+  return khoa(function () {
+    var b = docBang('don'), cu = chuaHuy(timDon(b, d.ma, String(d.v))), buoc = cu['Trạng thái'];
+    if (buoc !== 'Báo giá') can(nguoi, ['CEO']);
+    if (buoc !== 'Báo giá' && DANG_LAM.indexOf(buoc) < 0) throw loi('DA_GIAO', 'Đơn đã ở bước ' + buoc + ' nên không hủy được.');
+    if (dotCua(docBang('giaoHang'), d.ma).some(daGiao)) throw loi('DA_GIAO', 'Đơn đã giao một phần nên không hủy được.');
+    cu['Ngày hủy'] = homNay(); cu['Người hủy'] = nguoi.email; cu['Lý do hủy'] = lyDo; cu['Ngày sửa'] = homNay(); cu['Người sửa'] = nguoi.email;
+    ghiO(b, cu._hang, { 'Ngày hủy': cu['Ngày hủy'], 'Người hủy': chu(nguoi.email), 'Lý do hủy': chu(lyDo), 'Ngày sửa': cu['Ngày sửa'], 'Người sửa': chu(nguoi.email) });
+    ghiNhatKy(nguoi, 'Hủy đơn', d.ma, buoc, lyDo);
+    return { don: locDong(nguoi, 'don', cu) };
+  });
+}
+function khoiPhucDon(nguoi, d) {
+  can(nguoi, ['CEO']);
+  return khoa(function () {
+    var b = docBang('don'), cu = timDon(b, d.ma, String(d.v));
+    if (!cu['Ngày hủy']) throw loi('DU_LIEU', 'Đơn này chưa bị hủy.');
+    var truoc = [cu['Ngày hủy'], cu['Người hủy'], cu['Lý do hủy']].join(', ');
+    cu['Ngày hủy'] = cu['Người hủy'] = cu['Lý do hủy'] = ''; cu['Ngày sửa'] = homNay(); cu['Người sửa'] = nguoi.email;
+    ghiO(b, cu._hang, { 'Ngày hủy': '', 'Người hủy': '', 'Lý do hủy': '', 'Ngày sửa': cu['Ngày sửa'], 'Người sửa': chu(nguoi.email) });
+    ghiNhatKy(nguoi, 'Khôi phục đơn', d.ma, truoc, cu['Trạng thái']);
     return { don: locDong(nguoi, 'don', cu) };
   });
 }
 
-/* ---------- Cài đặt: chạy một lần trong trình soạn Apps Script ---------- */
+/* ---------- Đợt giao hàng: tab Giao-hang của file kế hoạch sản xuất, nơi lưu duy nhất ----------
+   Mỗi dòng là một mặt hàng trong một đợt. Chỉ ghi từng ô của cột nhập tay, không ghi cả hàng, để không chạm cột công thức. */
+function dotCua(b, ma, dot) { return b.dong.filter(function (r) { return r['Số đơn'] === ma && (dot === undefined || Number(r['Đợt']) === dot); }).sort(function (x, y) { return x['Đợt'] - y['Đợt'] || x['Dòng'] - y['Dòng']; }); }
+function daGiao(r) { return !!r['Ngày giao thật'] || Number(r['SL giao thật']) > 0; }
+function phienBanDot(ds) { return ds.map(function (r) { return phienBanDong('giaoHang', r); }).join(','); }
+function dongDon(ma) { return docBang('donDong').dong.filter(function (r) { return r['Số đơn'] === ma; }); }
+function conThieu(ma) { // đơn không chia đợt thì không kiểm tra số giao
+  var ds = dotCua(docBang('giaoHang'), ma); if (!ds.length) return '';
+  return dongDon(ma).map(function (l) {
+    var giao = 0; ds.forEach(function (r) { if (Number(r['Dòng']) === Number(l['Dòng'])) giao += Number(r['SL giao thật']) || 0; });
+    return giao < l['Số lượng'] ? l.SKU + ' còn ' + (l['Số lượng'] - giao) : '';
+  }).filter(String).join('; ');
+}
+function hangTrong(b) { // tìm theo cột nhập tay: cột công thức có thể làm getLastRow() trả về dòng cuối trang
+  var v = b.s.getDataRange().getValues(), cot = COT.giaoHang.map(function (c) { return b.cot.indexOf(c); }), h = v.length;
+  while (h > 1 && cot.every(function (j) { return v[h - 1][j] === '' || v[h - 1][j] == null; })) h--;
+  return h + 1;
+}
+function soNguyen(v, ten) { var n = so(v, ten, 0); if (n % 1) throw loi('DU_LIEU', ten + ' phải là số nguyên.'); return n; }
+function docSoLuong(ds) { // [{dong, sl}] thành { số dòng: số lượng }
+  if (!Array.isArray(ds) || !ds.length || ds.length > 200) throw loi('DU_LIEU', 'Đợt giao cần có ít nhất một mặt hàng.');
+  var r = {}; ds.forEach(function (x) { var k = soNguyen(x && x.dong, 'Số dòng'); if (r[k] !== undefined) throw loi('DU_LIEU', 'Dòng ' + k + ' bị lặp.'); r[k] = soNguyen(x.sl, 'Dòng ' + k + ': số lượng'); }); return r;
+}
+function donDangLam(ma) { var cu = chuaHuy(timDon(docBang('don'), ma)); if (DANG_LAM.indexOf(cu['Trạng thái']) < 0) throw loi('DU_LIEU', 'Chỉ sửa đợt giao khi đơn đã chốt và chưa xuất giao xong. CEO có thể đưa đơn về bước trước để sửa.'); return cu; }
+function laySoDot(v) { var n = Number(v); if (!(n >= 1) || n % 1) throw loi('DU_LIEU', 'Số đợt không đúng.'); return n; }
+function layDot(b, d) {
+  var ds = dotCua(b, d.ma, laySoDot(d.dot));
+  if (!ds.length || phienBanDot(ds) !== d.v) throw loi('DA_DOI', 'Đợt giao này vừa được người khác sửa. Hãy tải lại để xem bản mới.');
+  return ds;
+}
+function traDot(nguoi, ma, ds) { return { ma: ma, giaoHang: ds.map(function (r) { return locDong(nguoi, 'giaoHang', r); }) }; }
+function tomTatDot(ds, thuc) { return JSON.stringify({ ngay: ds[0][thuc ? 'Ngày giao thật' : 'Ngày dự kiến'], chungTu: thuc ? ds[0]['Số chứng từ'] : undefined, dong: ds.map(function (r) { return [r['Dòng'], r[thuc ? 'SL giao thật' : 'SL dự kiến']]; }) }); }
+
+/* Đặt hoặc sửa đợt dự kiến. Đợt mới gửi v rỗng và dot là số đợt tiếp theo app đang thấy. */
+function luuDot(nguoi, d) {
+  can(nguoi, ['CEO', 'SALES', 'SANXUAT']);
+  var sl = docSoLuong(d.dong), ngay = kiemNgay(String(d.ngay || ''), 'Ngày giao dự kiến'), ghiChu = String(d.ghiChu == null ? '' : d.ghiChu).trim().slice(0, 1000), dot = laySoDot(d.dot);
+  if (!Object.keys(sl).some(function (k) { return sl[k] > 0; })) throw loi('DU_LIEU', 'Đợt giao cần có ít nhất một mặt hàng có số lượng.');
+  return khoa(function () {
+    donDangLam(d.ma);
+    var co = {}; dongDon(d.ma).forEach(function (l) { co[l['Dòng']] = 1; });
+    Object.keys(sl).forEach(function (k) { if (!co[k]) throw loi('DU_LIEU', 'Đơn không có dòng ' + k + '.'); });
+    var b = docBang('giaoHang'), tatCa = dotCua(b, d.ma), cu = [], nay = homNay();
+    if (d.v) {
+      cu = layDot(b, d);
+      if (cu.some(daGiao)) throw loi('DA_GIAO', 'Đợt này đã giao nên không sửa phần dự kiến nữa.');
+    } else if (dot !== tatCa.reduce(function (m, r) { return Math.max(m, Number(r['Đợt'])); }, 0) + 1) throw loi('DA_DOI', 'Vừa có người đặt thêm đợt giao cho đơn này. Hãy tải lại để xem bản mới.');
+    cu.forEach(function (r) { if (sl[r['Dòng']] === undefined) throw loi('DU_LIEU', 'Thiếu số lượng của dòng ' + r['Dòng'] + '.'); });
+    var truoc = cu.length ? tomTatDot(cu) : '', kq = [], h = 0;
+    Object.keys(sl).map(Number).sort(function (x, y) { return x - y; }).forEach(function (k) {
+      var r = cu.filter(function (y) { return Number(y['Dòng']) === k; })[0];
+      if (!r && !sl[k]) return; // mặt hàng không đi trong đợt này
+      var g = { 'Ngày dự kiến': ngay, 'SL dự kiến': sl[k], 'Ghi chú': chu(ghiChu), 'Ngày sửa': nay, 'Người sửa': chu(nguoi.email) };
+      if (!r) {
+        if (!h) h = hangTrong(b);
+        r = { _hang: h++, 'Số đơn': d.ma, 'Dòng': k, 'Đợt': dot }; duCho(b.s, r._hang, 1);
+        g['Số đơn'] = d.ma; g['Dòng'] = k; g['Đợt'] = dot; g['Ngày tạo'] = nay;
+      }
+      ghiO(b, r._hang, g); r['Ngày dự kiến'] = ngay; r['SL dự kiến'] = sl[k]; r['Ghi chú'] = ghiChu; r['Ngày sửa'] = nay; r['Người sửa'] = nguoi.email; kq.push(r);
+    });
+    ghiNhatKy(nguoi, cu.length ? 'Sửa đợt giao' : 'Thêm đợt giao', d.ma + ' đợt ' + dot, truoc, tomTatDot(kq));
+    return traDot(nguoi, d.ma, tatCa.filter(function (r) { return Number(r['Đợt']) < dot; }).concat(kq, tatCa.filter(function (r) { return Number(r['Đợt']) > dot; })));
+  });
+}
+/* Bỏ một đợt chưa giao. Nội dung cũ còn trong nhật ký. */
+function boDot(nguoi, d) {
+  can(nguoi, ['CEO', 'SALES', 'SANXUAT']);
+  return khoa(function () {
+    donDangLam(d.ma);
+    var b = docBang('giaoHang'), cu = layDot(b, d);
+    if (cu.some(daGiao)) throw loi('DA_GIAO', 'Đợt này đã giao nên không bỏ được.');
+    ghiNhatKy(nguoi, 'Bỏ đợt giao', d.ma + ' đợt ' + Number(d.dot), tomTatDot(cu), '');
+    cu.map(function (r) { return r._hang; }).sort(function (x, y) { return y - x; }).forEach(function (h) { b.s.deleteRow(h); });
+    return traDot(nguoi, d.ma, dotCua(b, d.ma).filter(function (r) { return cu.indexOf(r) < 0; }));
+  });
+}
+/* Ghi ngày và số giao thật của một đợt. Ghi nhầm thì để trống ngày và để mọi số bằng 0. */
+function ghiGiao(nguoi, d) {
+  can(nguoi, ['CEO', 'SANXUAT']);
+  var sl = docSoLuong(d.dong), coHang = Object.keys(sl).some(function (k) { return sl[k] > 0; }), ngay = String(d.ngay || ''), ct = String(d.chungTu == null ? '' : d.chungTu).trim().slice(0, 200);
+  if (coHang || ngay) {
+    kiemNgay(ngay, 'Ngày giao thật');
+    if (ngay > homNay()) throw loi('DU_LIEU', 'Ngày giao thật không được sau hôm nay.');
+    if (!coHang) throw loi('DU_LIEU', 'Cần nhập số lượng đã giao.');
+  }
+  return khoa(function () {
+    donDangLam(d.ma);
+    var b = docBang('giaoHang'), cu = layDot(b, d), truoc = tomTatDot(cu, true), nay = homNay();
+    if (Object.keys(sl).length !== cu.length || cu.some(function (r) { return sl[r['Dòng']] === undefined; })) throw loi('DU_LIEU', 'Cần nhập đủ số lượng cho các mặt hàng của đợt này.');
+    if (!coHang && !cu.some(daGiao)) throw loi('DU_LIEU', 'Cần nhập ngày và số lượng đã giao.');
+    cu.forEach(function (r) {
+      r['Ngày giao thật'] = ngay; r['SL giao thật'] = coHang ? sl[r['Dòng']] : ''; r['Số chứng từ'] = coHang ? ct : ''; r['Ngày sửa'] = nay; r['Người sửa'] = nguoi.email;
+      ghiO(b, r._hang, { 'Ngày giao thật': ngay, 'SL giao thật': r['SL giao thật'], 'Số chứng từ': chu(r['Số chứng từ']), 'Ngày sửa': nay, 'Người sửa': chu(nguoi.email) });
+    });
+    ghiNhatKy(nguoi, 'Ghi giao hàng', d.ma + ' đợt ' + Number(d.dot), truoc, tomTatDot(cu, true));
+    return traDot(nguoi, d.ma, dotCua(b, d.ma));
+  });
+}
+
+/* ---------- Cài đặt: chạy trong trình soạn Apps Script khi cài lần đầu và khi lên bản mới, chạy lại nhiều lần không sao ---------- */
+/* Thêm một lựa chọn vào danh sách chọn sẵn của cột. Ô không có danh sách, hoặc đã có lựa chọn này, thì giữ nguyên. */
+function themLuaChon(ten, cot, them) {
+  var s = moBang(ten).s, j = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); }).indexOf(cot) + 1, doi = 0;
+  if (!j || s.getMaxRows() < 2) return;
+  var o = s.getRange(2, j, s.getMaxRows() - 1, 1), moi = o.getDataValidations().map(function (r) {
+    var k = r[0]; if (!k || k.getCriteriaType() !== SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) return [k];
+    var ds = k.getCriteriaValues()[0]; if (ds.indexOf(them) >= 0) return [k];
+    doi++; return [k.copy().requireValueInList(ds.concat([them]), true).build()];
+  });
+  if (doi) { o.setDataValidations(moi); console.log('Đã thêm lựa chọn ' + them + ' vào cột ' + cot); }
+}
 function caiDat() {
   var p = PropertiesService.getScriptProperties();
-  ['SHEET_KH', 'SHEET_SP', 'SHEET_GD', 'CLIENT_ID'].forEach(thuocTinh);
+  ['SHEET_KH', 'SHEET_SP', 'SHEET_GD', 'SHEET_KHSX', 'CLIENT_ID'].forEach(thuocTinh);
   if (!p.getProperty('SHEET_CH')) {
     var f = SpreadsheetApp.create('PEFSO_App_Cau_hinh'), s = f.getSheets()[0]; s.setName('Nguoi_dung');
     s.getRange(1, 1, 2, 5).setValues([['Email', 'Ten', 'Vai_tro', 'Trang_thai', 'Ghi_chu'], [Session.getEffectiveUser().getEmail(), 'CEO', 'CEO', 'Đang dùng', 'Vai_tro nhận: CEO, SALES, KETOAN, SANXUAT']]);
@@ -376,6 +547,7 @@ function caiDat() {
   // Thêm vào cuối tab Don-ban-hang các cột app cần mà file chưa có. Không đụng cột sẵn có.
   var sd = moBang('don').s, coSan = sd.getRange(1, 1, 1, sd.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
   COT.don.forEach(function (c) { if (coSan.indexOf(c) < 0) { var j = sd.getLastColumn() + 1; if (j > sd.getMaxColumns()) sd.insertColumnAfter(sd.getMaxColumns()); sd.getRange(1, j).setValue(c); console.log('Đã thêm cột ' + c); } });
-  ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'nguoiDung', 'congTy'].forEach(function (t) { console.log(BANG[t].tab + ': ' + docBang(t).dong.length + ' dòng'); });
+  themLuaChon('sanPham', 'Category', 'PVC'); themLuaChon('khachDong', 'Dong_san_pham', 'Túi PVC');
+  ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'giaoHang', 'nguoiDung', 'congTy'].forEach(function (t) { console.log(BANG[t].tab + ': ' + docBang(t).dong.length + ' dòng'); });
   console.log('Cài đặt xong.');
 }

@@ -8,7 +8,9 @@
     if (v[0] === '+' ) return '#ERROR!';
     return v;
   }
-  function Sheet(ten, hang) { this.ten = ten; this.d = hang.map(function (r) { return r.slice(); }); this.max = Math.max(1000, hang.length); }
+  /* cam: các cột công thức, ghi vào là báo lỗi. luaChon: danh sách chọn sẵn theo cột, dạng { số cột: [giá trị] }. */
+  function Sheet(ten, hang) { this.ten = ten; this.d = hang.map(function (r) { return r.slice(); }); this.max = Math.max(1000, hang.length); this.cam = ten === 'Giao-hang' ? hang[0].map(function (x, i) { return x === 'SKU' || x === 'Tiến độ' ? i : -1; }).filter(function (i) { return i >= 0; }) : []; this.luaChon = {}; }
+  function quyTac(ds) { return { getCriteriaType: function () { return 'DS'; }, getCriteriaValues: function () { return [ds, true]; }, copy: function () { var m = ds, q = { requireValueInList: function (x) { m = x; return q; }, build: function () { return quyTac(m); } }; return q; } }; }
   Sheet.prototype = {
     setName: function (t) { this.ten = t; }, setFrozenRows: function () {}, getMaxRows: function () { return this.max; }, insertRowsAfter: function (h, n) { this.max += n; },
     getLastRow: function () { return this.d.length; }, getLastColumn: function () { return this.d[0].length; },
@@ -17,8 +19,9 @@
       var s = this; nr = nr || 1; nc = nc || 1; if (r + nr - 1 > s.max) throw new Error('Ngoài phạm vi trang tính');
       return {
         getValues: function () { var k = []; for (var i = 0; i < nr; i++) { k.push([]); for (var j = 0; j < nc; j++) { var v = (s.d[r - 1 + i] || [])[c - 1 + j]; k[i].push(v === undefined ? '' : v); } } return k; },
-        setValues: function (v) { if (v.length !== nr || v[0].length !== nc) throw new Error('Sai kích thước'); for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) { while (s.d.length < r + i) s.d.push([]); s.d[r - 1 + i][c - 1 + j] = o(v[i][j]); } },
-        getFormulaR1C1: function () { var v = this.getValues()[0][0]; return typeof v === 'string' && v[0] === '=' ? v : ''; }, setFormulaR1C1: function (v) { this.setValue(v); }, setValue: function (v) { this.setValues([[v]]); }, setDataValidation: function () {}
+        setValues: function (v) { if (v.length !== nr || v[0].length !== nc) throw new Error('Sai kích thước'); if ((s.cam || []).some(function (k) { return k >= c - 1 && k < c - 1 + nc; })) throw new Error('Ghi vào cột công thức của ' + s.ten); for (var i = 0; i < nr; i++) for (var j = 0; j < nc; j++) { while (s.d.length < r + i) s.d.push([]); s.d[r - 1 + i][c - 1 + j] = o(v[i][j]); } },
+        getFormulaR1C1: function () { var v = this.getValues()[0][0]; return typeof v === 'string' && v[0] === '=' ? v : ''; }, setFormulaR1C1: function (v) { this.setValue(v); }, setValue: function (v) { this.setValues([[v]]); }, setDataValidation: function () {},
+        getDataValidations: function () { var k = []; for (var i = 0; i < nr; i++) k.push([s.luaChon[c] ? quyTac(s.luaChon[c]) : null]); return k; }, setDataValidations: function (v) { if (v.length !== nr) throw new Error('Sai kích thước'); if (v[0][0]) s.luaChon[c] = v[0][0].getCriteriaValues()[0]; }
       };
     }
   };
@@ -28,7 +31,7 @@
     var dem = 0;
     return {
       F: F, cache: cache,
-      SpreadsheetApp: { flush: function () {}, openById: function (id) { if (!F[id]) throw new Error('Không mở được file'); return { getSheetByName: function (t) { return F[id].filter(function (s) { return s.ten === t; })[0] || null; }, getSpreadsheetTimeZone: function () { return 'Etc/GMT'; } }; } },
+      SpreadsheetApp: { DataValidationCriteria: { VALUE_IN_LIST: 'DS' }, flush: function () {}, openById: function (id) { if (!F[id]) throw new Error('Không mở được file'); return { getSheetByName: function (t) { return F[id].filter(function (s) { return s.ten === t; })[0] || null; }, getSpreadsheetTimeZone: function () { return 'Etc/GMT'; } }; } },
       PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return thuocTinh[k] || null; }, setProperty: function (k, v) { thuocTinh[k] = v; }, getProperties: function () { return Object.assign({}, thuocTinh); }, deleteProperty: function (k) { delete thuocTinh[k]; } }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       LockService: { getScriptLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } },
@@ -49,15 +52,19 @@
     var kh = ['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Nguoi_lien_he', 'Thi_truong', 'Vai_tro', 'Email', 'Email_khac', 'Dien_thoai', 'WhatsApp', 'Xac_minh_WhatsApp', 'Link_WhatsApp', 'Muc_uu_tien', 'Nguoi_phu_trach', 'Trang_thai', 'Dong_san_pham', 'Ghi_chu'];
     var ten = [['Bakkerij Voorbeeld', 'Hà Lan', 'Banneton', 'Đã mua'], ['Example Bakes Ltd', 'Anh', 'Banneton', 'Đã đặt đơn'], ['Panadería Ejemplo', 'Tây Ban Nha', 'Banneton', 'Mẫu'], ['Demo Fragrance Co', 'Mỹ', 'Que mây', 'Đã mua'], ['Muster Duft GmbH', 'Đức', 'Que mây', 'Hỏi hàng'], ['Sample Garden Pty', 'Úc', 'Tre', 'Hỏi hàng'], ['Atelier Exemple', 'Pháp', 'Khác', 'Hỏi hàng'], ['Test Kitchen Supply', 'Canada', 'Banneton', 'Hỏi hàng']];
     var P = [['BN-R185-01', 'Round banneton', 'Ø18.5 × H8 cm', 'Basket'], ['BN-R220-01', 'Round banneton', 'Ø22 × H9 cm', 'Basket'], ['BN-L310-01', 'Oblong banneton', '31 × 13 × H7 cm', 'Basket'], ['BN-B380-01', 'Baguette banneton', '38 × 10 × H7 cm', 'Basket'], ['LN-R220-01', 'Round liner', 'Ø22 cm', 'Liner'], ['LN-L310-01', 'Oblong liner', '31 × 13 cm', 'Liner'], ['AC-BS150-01', 'Bench scraper', '15 × 11 cm', 'Accessory'], ['AC-FS120-01', 'Bowl scraper', '12 × 9 cm', 'Accessory']];
-    var don = [['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Thời gian sản xuất (ngày làm việc)', 'Ngày tạo', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt']], dd = [['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền']], nam = nay.slice(0, 4);
+    var don = [['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Thời gian sản xuất (ngày làm việc)', 'Ngày tạo', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt', 'PO khách', 'Ngày hủy', 'Người hủy', 'Lý do hủy']], dd = [['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền']], nam = nay.slice(0, 4);
     [[1, 'Đã thu tiền', -20, [[0, 500, 2.5]]], [2, 'Đang sản xuất', -2, [[1, 600, 3], [4, 600, 0.5]]], [4, 'Đã đóng gói', 6, [[2, 400, 3.2]]], [1, 'Đã chốt', 30, [[3, 500, 3.5]]], [3, 'Báo giá', 45, [[0, 300, 2.6], [1, 300, 3.1]]], [8, 'Báo giá', 60, [[2, 1000, 3.05]]]].forEach(function (x, i) {
       var so = 'DBH-' + nam + '-000' + (i + 1), t = 0; x[3].forEach(function (l, j) { var tt = l[1] * l[2]; t += tt; dd.push([so, j + 1, P[l[0]][0], l[1], l[2], tt]); });
-      don.push([so, n(-60 + i * 10), 'KH-000' + x[0], '', n(x[2]), x[1], t, 'USD', 'FOB', 'Hai Phong', '30% deposit, 70% before shipment', 30, '', '', n(-60 + i * 10), n(-3), 'sales@vidu.test', 30, i === 4 ? '' : 'ceo@vidu.test', i === 4 ? '' : i === 5 ? n(-1) : n(-58 + i * 10)]);
+      don.push([so, n(-60 + i * 10), 'KH-000' + x[0], '', n(x[2]), x[1], t, 'USD', 'FOB', 'Hai Phong', '30% deposit, 70% before shipment', 30, '', '', n(-60 + i * 10), n(-3), 'sales@vidu.test', 30, i === 4 ? '' : 'ceo@vidu.test', i === 4 ? '' : i === 5 ? n(-1) : n(-58 + i * 10), i === 1 ? 'PO-THU-001' : '', '', '', '']);
     });
+    // Đơn số 2 giao hai đợt: đợt 1 đã giao thiếu, đợt 2 chưa giao.
+    var gh = [['Số đơn', 'Dòng', 'Đợt', 'Ngày dự kiến', 'SL dự kiến', 'Ngày giao thật', 'SL giao thật', 'Số chứng từ', 'SKU', 'Tiến độ', 'Ghi chú', 'Ngày tạo', 'Ngày sửa', 'Người sửa']];
+    [[1, 1, -5, 300, -4, 280, 'CT-THU-01'], [2, 1, -5, 300, -4, 300, 'CT-THU-01'], [1, 2, 3, 320, '', '', ''], [2, 2, 3, 300, '', '', '']].forEach(function (x) { gh.push(['DBH-' + nam + '-0002', x[0], x[1], n(x[2]), x[3], x[4] === '' ? '' : n(x[4]), x[5], x[6], '', '', '', n(-10), n(-4), 'sanxuat@vidu.test']); });
     return {
       kh: { Khach_hang: [kh].concat(ten.map(function (t, i) { return ['KH-000' + (i + 1), '', t[0], 'Người liên hệ ' + (i + 1), t[1], '', 'khach' + (i + 1) + '@example.com', '', '', '', '', '', i < 2 ? 'Cao' : '', '', t[3], t[2], '']; })), KH_theo_dong_hang: [['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Dong_san_pham', 'Trang_thai', 'Nhom_giao_dich_cu', 'Lich_su_giao_dich', 'San_pham', 'Vat_lieu', 'So_luong', 'Viec_tiep_theo', 'Ngay_ra_soat', 'Nguon_email', 'Ghi_chu', 'Ngay_hen']].concat(ten.map(function (t, i) { return ['KH-000' + (i + 1), '', t[0], t[2], t[3], '', '', '', '', '', i === 2 ? 'Hỏi phản hồi về hàng mẫu' : i === 4 ? 'Gửi lại báo giá que 3 mm' : '', '', '', '', i === 2 ? n(1) : i === 4 ? n(4) : '']; })) },
       sp: { 'Product Master': [['SKU', 'Supplier SKU • mã NCC / mã cũ', 'Category', 'Subcategory', 'Product Name', 'Dimensions', 'Unit', 'Status', 'QA • kiểm tra', 'Shape', 'Material', 'Color', 'MOQ', 'Packing', 'Description', 'Matching SKU', 'Internal notes']].concat(P.map(function (p) { return [p[0], 'NCC-BI-MAT', 'Banneton', p[3], p[1], p[2], 'piece', 'Pending Approval', '=IF(RC[-8]="","","CHỜ DUYỆT")', { R: 'Round', L: 'Oblong', B: 'Baguette' }[/^(BN|LN)/.test(p[0]) ? p[0][3] : ''] || '', /^BN/.test(p[0]) ? 'Natural rattan' : '', '', '500', '', '', '', 'GHI-CHU-NOI-BO']; })) },
       gd: { 'Don-ban-hang': don, 'Don-ban-hang-dong': dd },
+      kx: { 'Giao-hang': gh },
       ch: { Cong_ty: [['Muc', 'Gia_tri'], ['Ten_cong_ty', 'PEFSO COMPANY LIMITED'], ['Dia_chi', '71/43 Chua Boc Street, Kim Lien Ward, Hanoi, 100000, Vietnam'], ['Dien_thoai', "+84 24 62920360"], ['Email', ''], ['Website', 'www.pefso.com'], ['Ghi_chu_bao_gia', '']], Nguoi_dung: [['Email', 'Ten', 'Vai_tro', 'Trang_thai', 'Ghi_chu'], ['ceo@vidu.test', 'Giám đốc (thử)', 'CEO', 'Đang dùng', ''], ['sales@vidu.test', 'Sales (thử)', 'SALES', 'Đang dùng', ''], ['ketoan@vidu.test', 'Kế toán (thử)', 'KETOAN', 'Đang dùng', ''], ['sanxuat@vidu.test', 'Sản xuất (thử)', 'SANXUAT', 'Đang dùng', ''], ['nghi@vidu.test', 'Đã nghỉ', 'CEO', 'Ngừng', '']], Nhat_ky: [['Thoi_gian', 'Email', 'Viec', 'Ma', 'Truoc', 'Sau']] }
     };
   };

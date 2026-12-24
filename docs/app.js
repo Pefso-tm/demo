@@ -15,7 +15,7 @@
   function cachNgay(s) { return /^\d{4}-\d\d-\d\d$/.test(s) ? Math.round((Date.parse(s) - Date.parse(D.homNay)) / 864e5) : null; }
   function lienKet(u) { return /^https:\/\//.test(u) ? u : ''; }
   function luaChon(ds, chon, trong) { if (chon && !ds.some(function (x) { return (Array.isArray(x) ? x[0] : x) === chon; })) ds = ds.concat([chon]); return (trong == null ? '' : '<option value="">' + h(trong) + '</option>') + ds.map(function (x) { var v = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return '<option value="' + h(v) + '"' + (v === chon ? ' selected' : '') + '>' + h(t) + '</option>'; }).join(''); }
-  var hen; function bao(t, laLoi) { var b = $('#thongbao'); b.innerHTML = '<div' + (laLoi ? ' class="loi"' : '') + '>' + h(t) + '</div>'; clearTimeout(hen); hen = setTimeout(function () { b.innerHTML = ''; }, laLoi ? 8000 : 3500); }
+  var hen; function bao(t, laLoi) { var b = $('#thongbao'); b.innerHTML = '<div' + (laLoi ? ' class="loi"' : '') + '>' + h(t) + '</div>'; b.onclick = function () { b.innerHTML = ''; }; clearTimeout(hen); hen = setTimeout(function () { b.innerHTML = ''; }, laLoi ? 8000 : 3500); }
   function phien(v) { try { if (v === undefined) return localStorage.getItem(KHOA) || ''; if (v) localStorage.setItem(KHOA, v); else localStorage.removeItem(KHOA); } catch (e) { if (v !== undefined) phien.tam = v; return phien.tam || ''; } }
   function coVaiTro() { return Array.prototype.indexOf.call(arguments, D.nguoi.vaiTro) >= 0; }
 
@@ -115,7 +115,7 @@
     if (chuaLuu) hoi('Bạn chưa lưu phần đang nhập.', 'Bỏ và đổi vai', lam); else lam();
   }
   /* ----- Phân quyền (chỉ CEO) ----- */
-  var VAI = [['CEO', 'CEO', 'Toàn quyền, duyệt giá, phân quyền.'], ['SALES', 'Sales', 'Khách hàng, sản phẩm mới, báo giá. Gửi khách sau khi CEO duyệt giá.'], ['KETOAN', 'Kế toán', 'Xem khách, đơn và giá bán. Xác nhận đã thu tiền, đóng đơn.'], ['SANXUAT', 'Quản lý sản xuất', 'Xem đơn cần làm, cập nhật tiến độ. Không thấy giá và thông tin liên hệ khách.']];
+  var VAI = [['CEO', 'CEO', 'Toàn quyền, duyệt giá, phân quyền.'], ['SALES', 'Sales', 'Khách hàng, sản phẩm mới, báo giá. Gửi khách sau khi CEO duyệt giá.'], ['KETOAN', 'Kế toán', 'Xem khách, đơn và giá bán. Xác nhận đã thu tiền, đóng đơn.'], ['SANXUAT', 'Quản lý sản xuất', 'Xem đơn cần làm, cập nhật tiến độ, ghi ngày và số giao thật. Không thấy giá và thông tin liên hệ khách.']];
   function tenVai(v) { var x = VAI.filter(function (y) { return y[0] === v; })[0]; return x ? x[1] : v; }
   function quyen(m) {
     if (!coVaiTro('CEO')) return di('');
@@ -168,26 +168,44 @@
   function nhuCau(ma) { return D.khachDong.filter(function (x) { return x.Ma_KH === ma; }); }
   var BAC = ['Đã mua', 'Đã đặt đơn', 'Mẫu', 'Hỏi hàng'];
   function trangThaiKH(ma) { var t = nhuCau(ma).map(function (x) { return x.Trang_thai; }); return BAC.filter(function (b) { return t.indexOf(b) >= 0; })[0] || t[0] || ''; }
-  function choDuyet(x) { return x['Trạng thái'] === 'Báo giá' && x['Duyệt giá'] === ''; }
-  function daDuyet(x) { return x['Trạng thái'] === 'Báo giá' && !!x['Duyệt giá']; }
-  function nhanTT(x) { return choDuyet(x) ? '<span class="nhan lam">Chờ duyệt giá</span>' : daDuyet(x) ? '<span class="nhan tot">Đã duyệt giá</span>' : nhanDon(x['Trạng thái']); }
+  function daHuy(x) { return !!x['Ngày hủy']; }
+  function choDuyet(x) { return !daHuy(x) && x['Trạng thái'] === 'Báo giá' && x['Duyệt giá'] === ''; }
+  function daDuyet(x) { return !daHuy(x) && x['Trạng thái'] === 'Báo giá' && !!x['Duyệt giá']; }
+  function hanBaoGia(x) { var t = Date.parse(x['Ngày duyệt']); return isNaN(t) ? '' : new Date(t + (Number(x['Hiệu lực (ngày)']) || D.danhMuc.hieuLuc) * 864e5).toISOString().slice(0, 10); }
+  function hetHan(x) { return daDuyet(x) && hanBaoGia(x) < D.homNay; } // dùng được đến hết ngày cuối, giống máy chủ
+  function nhanTT(x) { return daHuy(x) ? '<span class="nhan huy">Đã hủy</span>' : choDuyet(x) ? '<span class="nhan lam">Chờ duyệt giá</span>' : hetHan(x) ? '<span class="nhan huy">Hết hiệu lực</span>' : daDuyet(x) ? '<span class="nhan tot">Đã duyệt giá</span>' : nhanDon(x['Trạng thái']); }
   function nhanDon(t) { return '<span class="nhan ' + (t === 'Đã thu tiền' || t === 'Đóng' ? 'tot' : t === 'Báo giá' ? '' : 'lam') + '">' + h(t) + '</span>'; }
   function nhanKH(t) { return t ? '<span class="nhan ' + (t === 'Đã mua' ? 'tot' : t === 'Mẫu' || t === 'Đã đặt đơn' ? 'lam' : '') + '">' + h(t) + '</span>' : ''; }
-  function chuaGiao(x) { return ['Đã chốt', 'Đang sản xuất', 'Đã đóng gói'].indexOf(x['Trạng thái']) >= 0; }
+  function chuaGiao(x) { return !daHuy(x) && ['Đã chốt', 'Đang sản xuất', 'Đã đóng gói'].indexOf(x['Trạng thái']) >= 0; }
+  /* Đợt giao: gom các dòng của tab Giao-hang theo số đợt. */
+  function dotCua(ma) {
+    var o = {}; (D.giaoHang || []).forEach(function (r) { if (r['Số đơn'] === ma) (o[r['Đợt']] = o[r['Đợt']] || []).push(r); });
+    return Object.keys(o).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
+      var ds = o[k].sort(function (a, b) { return a['Dòng'] - b['Dòng']; });
+      return { so: k, dong: ds, v: ds.map(function (r) { return r._v; }).join(','), ngay: ds[0]['Ngày dự kiến'], thuc: ds.map(function (r) { return r['Ngày giao thật']; }).filter(Boolean)[0] || '', chungTu: ds[0]['Số chứng từ'], ghiChu: ds[0]['Ghi chú'], xong: ds.some(function (r) { return r['Ngày giao thật'] || Number(r['SL giao thật']) > 0; }) };
+    });
+  }
+  function demGiao(ma) { // mỗi mặt hàng: đặt, đã giao, đã xếp vào đợt
+    var dot = dotCua(ma); return dongCua(ma).map(function (l) { var g = 0, x = 0; dot.forEach(function (d) { d.dong.forEach(function (r) { if (Number(r['Dòng']) === Number(l['Dòng'])) { g += Number(r['SL giao thật']) || 0; x += Number(r[d.xong ? 'SL giao thật' : 'SL dự kiến']) || 0; } }); }); return { l: l, dat: l['Số lượng'], giao: g, xep: x, con: Math.max(0, l['Số lượng'] - g) }; });
+  }
+  function dotToi(x) { return dotCua(x['Số']).filter(function (d) { return !d.xong && d.ngay; }).sort(function (a, b) { return a.ngay < b.ngay ? -1 : 1; })[0]; }
+  function ngayCanGiao(x) { var d = dotToi(x); return d ? d.ngay : x['Ngày giao dự kiến']; }
+  function hanGiao(x) { var d = chuaGiao(x) && dotToi(x); return d ? hanDon({ 'Ngày giao dự kiến': d.ngay, 'Trạng thái': x['Trạng thái'] }).replace('Giao ', 'Đợt ' + d.so + ' giao ') : hanDon(x); }
   function hanDon(x) { if (!x['Ngày giao dự kiến']) return ''; var n = cachNgay(x['Ngày giao dự kiến']), t = 'Giao ' + ngay(x['Ngày giao dự kiến']); return chuaGiao(x) && n < 0 ? '<span class="tre">' + t + ', trễ ' + -n + ' ngày</span>' : t; }
   function dsDonHtml(ds) { return '<ul class="ds">' + ds.map(dongDon).join('') + '</ul>'; }
-  function dongDon(x) { return '<li><a href="#/don/' + encodeURIComponent(x['Số']) + '"><b>' + h(tenKhach(x['Mã KH'])) + '</b><span class="phai">' + nhanTT(x) + '</span><small>' + h(x['Số']) + (x['Ngày giao dự kiến'] ? ', ' + hanDon(x) : '') + '</small><small class="phai">' + (x['Tổng tiền'] === undefined ? '' : tien(x['Tổng tiền'], x['Tiền tệ'])) + '</small></a></li>'; }
+  function dongDon(x) { return '<li><a href="#/don/' + encodeURIComponent(x['Số']) + '"><b>' + h(tenKhach(x['Mã KH'])) + '</b><span class="phai">' + nhanTT(x) + '</span><small>' + h(x['Số']) + (x['PO khách'] ? ', PO ' + h(x['PO khách']) : '') + (!daHuy(x) && ngayCanGiao(x) ? ', ' + hanGiao(x) : '') + '</small><small class="phai">' + (x['Tổng tiền'] === undefined ? '' : tien(x['Tổng tiền'], x['Tiền tệ'])) + '</small></a></li>'; }
   function moiNhat(a, b) { return a['Số'] < b['Số'] ? 1 : -1; }
 
   /* ----- Tổng quan ----- */
   function tongQuan(m) {
-    var dem = {}; D.don.forEach(function (x) { dem[x['Trạng thái']] = (dem[x['Trạng thái']] || 0) + 1; });
-    var gan = D.don.filter(function (x) { var n = cachNgay(x['Ngày giao dự kiến']); return chuaGiao(x) && n !== null && n <= 14; }).sort(function (a, b) { return a['Ngày giao dự kiến'] < b['Ngày giao dự kiến'] ? -1 : 1; });
+    var dem = {}; D.don.forEach(function (x) { if (!daHuy(x)) dem[x['Trạng thái']] = (dem[x['Trạng thái']] || 0) + 1; });
+    var gan = D.don.filter(function (x) { var n = cachNgay(ngayCanGiao(x)); return chuaGiao(x) && n !== null && n <= 14; }).sort(function (a, b) { return ngayCanGiao(a) < ngayCanGiao(b) ? -1 : 1; });
     var henKH = D.khachDong.filter(function (x) { var n = cachNgay(x.Ngay_hen); return n !== null && n <= 7; }).sort(function (a, b) { return a.Ngay_hen < b.Ngay_hen ? -1 : 1; });
-    var cho = D.don.filter(choDuyet), xong = D.don.filter(daDuyet), ban = coVaiTro('CEO', 'SALES');
+    var cho = D.don.filter(choDuyet), xong = D.don.filter(function (x) { return daDuyet(x) && !hetHan(x); }), het = D.don.filter(hetHan), ban = coVaiTro('CEO', 'SALES');
     m.innerHTML = dau('Tổng quan', ban ? '<a class="nut chinh" href="#/don/moi">Tạo báo giá</a>' : '') +
       (ban && cho.length ? '<section class="noibat"><h2>' + (coVaiTro('CEO') ? cho.length + ' báo giá chờ anh duyệt' : cho.length + ' báo giá đang chờ CEO duyệt') + '</h2>' + dsDonHtml(cho) + '</section>' : '') +
       (ban && xong.length ? '<h2>Đã duyệt giá, gửi khách được</h2>' + dsDonHtml(xong) : '') +
+      (ban && het.length ? '<h2>Báo giá đã hết hiệu lực, cần duyệt lại giá mới chốt được</h2>' + dsDonHtml(het) : '') +
       '<h2>Đơn hàng theo từng bước</h2><div class="o">' + D.danhMuc.trangThaiDon.slice(0, 6).map(function (t) { return '<a href="#/don" data-tt="' + h(t) + '"' + (dem[t] ? '' : ' class="khong"') + '><strong>' + (dem[t] || 0) + '</strong><span>' + h(t) + '</span></a>'; }).join('') + '</div>' +
       '<h2>Cần giao trong 14 ngày hoặc đã trễ</h2>' + (gan.length ? dsDonHtml(gan) : '<p class="trong">Không có đơn nào cần giao gấp.</p>') +
       (D.khachDong.length ? '<h2>Khách cần liên hệ trong 7 ngày</h2>' + (henKH.length ? '<ul class="ds">' + henKH.map(function (x) { return '<li><a href="#/khach/' + encodeURIComponent(x.Ma_KH) + '"><b>' + h(tenKhach(x.Ma_KH)) + '</b><span class="phai">' + ngay(x.Ngay_hen) + '</span><small>' + h(x.Viec_tiep_theo) + '</small></a></li>'; }).join('') + '</ul>' : '<p class="trong">Chưa có lịch hẹn. Đặt ngày hẹn trong trang của từng khách.</p>') : '');
@@ -305,21 +323,73 @@
   /* ----- Đơn hàng ----- */
   var donMoiCho = '';
   function dsDon(m) {
-    m.innerHTML = dau('Đơn hàng', coVaiTro('CEO', 'SALES') ? '<a class="nut chinh" href="#/don/moi">Tạo báo giá</a>' : '') + '<div class="loc">' + oTim('Tìm số đơn, khách, mã hàng') + '<select data-l="tt" aria-label="Trạng thái">' + luaChon(D.danhMuc.trangThaiDon, '', 'Mọi trạng thái') + '</select></div><div id="kq"></div>';
-    danhSach(m, L.don, function (x) { return !L.don.tt || x['Trạng thái'] === L.don.tt; }, D.don.slice().sort(moiNhat).map(function (x) { return { o: x, t: tim([x['Số'], x['Mã KH'], tenKhach(x['Mã KH']), x['Số báo giá'], dongCua(x['Số']).map(function (l) { return l.SKU; }).join(' ')].join(' ')) }; }), dongDon, 'đơn');
+    m.innerHTML = dau('Đơn hàng', coVaiTro('CEO', 'SALES') ? '<a class="nut chinh" href="#/don/moi">Tạo báo giá</a>' : '') + '<div class="loc">' + oTim('Tìm số đơn, PO, khách, mã hàng') + '<select data-l="tt" aria-label="Trạng thái">' + luaChon(D.danhMuc.trangThaiDon.concat(['Đã hủy']), '', 'Mọi trạng thái') + '</select></div><div id="kq"></div>';
+    danhSach(m, L.don, function (x) { return !L.don.tt || (daHuy(x) ? 'Đã hủy' : x['Trạng thái']) === L.don.tt; }, D.don.slice().sort(moiNhat).map(function (x) { return { o: x, t: tim([x['Số'], x['Mã KH'], tenKhach(x['Mã KH']), x['Số báo giá'], x['PO khách'], dongCua(x['Số']).map(function (l) { return l.SKU; }).join(' ')].join(' ')) }; }), dongDon, 'đơn');
   }
   function xemDon(m, ma) {
     var x = don(ma); if (!x) return khongThay(m, 'don');
     var DS = D.danhMuc.trangThaiDon, i = DS.indexOf(x['Trạng thái']), sau = DS[i + 1], truoc = DS[i - 1], coGia = x['Tổng tiền'] !== undefined, dong = dongCua(ma), t = x['Tiền tệ'];
-    var chua = choDuyet(x), tien1 = sau && !chua && D.danhMuc.duocChuyen[sau].indexOf(D.nguoi.vaiTro) >= 0, lui = truoc && coVaiTro('CEO'), sua = x['Trạng thái'] === 'Báo giá' && coVaiTro('CEO', 'SALES');
-    m.innerHTML = dau(ma, (coGia ? '<a class="nut" href="#/don/' + encodeURIComponent(ma) + '/baogia">Báo giá PDF</a>' : '') + (sua ? '<a class="nut" href="#/don/' + encodeURIComponent(ma) + '/sua">Sửa</a>' : '') + (chua && coVaiTro('CEO') ? '<button class="nut chinh" data-duyet>Duyệt giá</button>' : '') + (tien1 ? '<button class="nut chinh" data-sang="' + h(sau) + '">Chuyển sang ' + h(sau) + '</button>' : '')) +
+    var huy = daHuy(x), het = hetHan(x), hang = dotCua(ma), dangLam = !huy && (D.danhMuc.dangLam || []).indexOf(x['Trạng thái']) >= 0, chua = choDuyet(x), tien1 = sau && !huy && !chua && !het && D.danhMuc.duocChuyen[sau].indexOf(D.nguoi.vaiTro) >= 0, lui = truoc && !huy && coVaiTro('CEO'), sua = !huy && x['Trạng thái'] === 'Báo giá' && coVaiTro('CEO', 'SALES');
+    var huyDuoc = !huy && (i === 0 ? coVaiTro('CEO', 'SALES') : dangLam && coVaiTro('CEO')) && !hang.some(function (d) { return d.xong; }), suaPO = !huy && coVaiTro('CEO', 'SALES');
+    m.innerHTML = dau(ma, (coGia && !huy ? '<a class="nut" href="#/don/' + encodeURIComponent(ma) + '/baogia">Báo giá PDF</a>' : '') + (sua ? '<a class="nut" href="#/don/' + encodeURIComponent(ma) + '/sua">Sửa</a>' : '') + ((chua || het) && coVaiTro('CEO') ? '<button class="nut chinh" data-duyet>' + (het ? 'Duyệt lại giá' : 'Duyệt giá') + '</button>' : '') + (huy && coVaiTro('CEO') ? '<button class="nut" id="khoiphuc">Khôi phục đơn</button>' : '') + (tien1 ? '<button class="nut chinh" data-sang="' + h(sau) + '">Chuyển sang ' + h(sau) + '</button>' : '')) +
       '<ol class="buoc">' + DS.map(function (s, j) { return '<li class="' + (j < i ? 'qua' : j === i ? 'nay' : '') + '"' + (j === i ? ' aria-current="step"' : '') + '>' + h(s) + '</li>'; }).join('') + '</ol>' +
-      (coGia && i === 0 ? '<p class="bao nhe">' + (chua ? 'Báo giá chưa được duyệt nên chưa gửi khách được.' : 'Giá đã được ' + h(x['Duyệt giá']) + ' duyệt ngày ' + ngay(x['Ngày duyệt']) + '. Báo giá gửi khách được. Nếu sửa, phải duyệt lại.') + '</p>' : '') +
-      '<div class="the"><dl>' + muc('Khách hàng', '<a href="#/khach/' + encodeURIComponent(x['Mã KH']) + '">' + h(tenKhach(x['Mã KH'])) + '</a>') + muc('Ngày tạo', ngay(x['Ngày'])) + muc('Giao dự kiến', hanDon(x).replace('Giao ', '')) + muc('Số báo giá', h(x['Số báo giá'])) + (coGia ? muc('Hiệu lực', (x['Hiệu lực (ngày)'] || D.danhMuc.hieuLuc) + ' ngày kể từ ngày duyệt') : '') + muc('Giao hàng', h([x['Incoterms'], x['Nơi giao']].filter(Boolean).join(' '))) + muc('Thanh toán', h(x['Điều khoản thanh toán'])) + muc('Đặt cọc', x['Tỷ lệ đặt cọc (%)'] === '' || x['Tỷ lệ đặt cọc (%)'] === undefined ? '' : so(x['Tỷ lệ đặt cọc (%)']) + '%') + muc('Cập nhật', ngay(x['Ngày sửa']) + ' ' + h(x['Người sửa'])) + '</dl></div>' +
+      (huy ? '<p class="bao">Đơn đã hủy ngày ' + ngay(x['Ngày hủy']) + ', người hủy ' + h(x['Người hủy']) + '.' + (x['Lý do hủy'] ? ' Lý do: ' + h(x['Lý do hủy']) : '') + '</p>' : '') +
+      (coGia && i === 0 && !huy ? '<p class="bao nhe">' + (chua ? 'Báo giá chưa được duyệt nên chưa gửi khách được.' : het ? 'Báo giá đã hết hiệu lực từ sau ngày ' + ngay(hanBaoGia(x)) + ' nên không chốt được. ' + (coVaiTro('CEO') ? 'Duyệt lại thì hiệu lực tính lại từ hôm nay.' : 'Cần CEO duyệt lại giá.') : 'Giá đã được ' + h(x['Duyệt giá']) + ' duyệt ngày ' + ngay(x['Ngày duyệt']) + '. Báo giá gửi khách được. Nếu sửa, phải duyệt lại.') + '</p>' : '') +
+      '<div class="the"><dl>' + muc('Khách hàng', '<a href="#/khach/' + encodeURIComponent(x['Mã KH']) + '">' + h(tenKhach(x['Mã KH'])) + '</a>') + muc('Ngày tạo', ngay(x['Ngày'])) + muc('Giao dự kiến', hanDon(x).replace('Giao ', '')) + muc('Số PO khách', suaPO ? '<span class="po"><span>' + h(x['PO khách'] || 'Chưa có') + '</span><button class="nut nho" id="suapo">' + (x['PO khách'] ? 'Sửa PO' : 'Nhập PO') + '</button></span>' : h(x['PO khách'])) + muc('Số báo giá', h(x['Số báo giá'])) + (coGia ? muc('Hiệu lực', (x['Hiệu lực (ngày)'] || D.danhMuc.hieuLuc) + ' ngày kể từ ngày duyệt') : '') + muc('Giao hàng', h([x['Incoterms'], x['Nơi giao']].filter(Boolean).join(' '))) + muc('Thanh toán', h(x['Điều khoản thanh toán'])) + muc('Đặt cọc', x['Tỷ lệ đặt cọc (%)'] === '' || x['Tỷ lệ đặt cọc (%)'] === undefined ? '' : so(x['Tỷ lệ đặt cọc (%)']) + '%') + muc('Cập nhật', ngay(x['Ngày sửa']) + ' ' + h(x['Người sửa'])) + '</dl></div>' +
       '<div class="the"><table class="gon"><thead><tr><th>Sản phẩm</th><th class="s">Số lượng</th>' + (coGia ? '<th class="s">Đơn giá</th><th class="s">Thành tiền</th>' : '') + '</tr></thead><tbody>' + dong.map(function (l) { var s = sp(l.SKU); return '<tr><td><b>' + h(l.SKU) + '</b><br>' + h(s ? s['Product Name'] + ', ' + s.Dimensions : '') + '</td><td class="s" data-t="Số lượng">' + so(l['Số lượng']) + '</td>' + (coGia ? '<td class="s" data-t="Đơn giá">' + so(l['Đơn giá']) + '</td><td class="s" data-t="Thành tiền">' + tien(l['Thành tiền'], t) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table>' + (coGia ? (x['Phí vận chuyển'] ? '<div class="tong" style="font-size:16px"><span>Phí vận chuyển</span><span>' + tien(x['Phí vận chuyển'], t) + '</span></div>' : '') + '<div class="tong"><span>Tổng tiền</span><b>' + tien(x['Tổng tiền'], t) + '</b></div>' : '') + '</div>' +
-      (lui ? '<button class="nut nho" data-sang="' + h(truoc) + '">Đưa về ' + h(truoc) + '</button>' : '');
-    noiDuyet(ma, x);
-    $$('[data-sang]').forEach(function (b) { b.onclick = function () { hoi('Chuyển đơn ' + ma + ' sang "' + b.dataset.sang + '"?', 'Chuyển', function () { luu(b, 'chuyenTrangThai', { ma: ma, v: x._v, sang: b.dataset.sang }, function (r) { thay(D.don, function (y) { return y['Số'] === ma; }, r.don); ve(); bao('Đơn đã chuyển sang ' + r.don['Trạng thái'] + '.'); }); }); }; });
+      (dangLam || hang.length ? khoiGiao(ma, hang, dangLam) : '') +
+      (lui || huyDuoc ? '<div class="cuoi duoi">' + (lui ? '<button class="nut nho" data-sang="' + h(truoc) + '">Đưa về ' + h(truoc) + '</button>' : '') + (huyDuoc ? '<button class="nut nho" id="huydon">Hủy đơn</button>' : '') + '</div>' : '');
+    noiDuyet(ma, x); noiGiao(ma, x, hang); noiHuy(ma, x);
+    $$('[data-sang]').forEach(function (b) { b.onclick = function () {
+      var thieu = b.dataset.sang === 'Đã xuất giao' && b.dataset.sang === sau && hang.length ? demGiao(ma).filter(function (g) { return g.con; }).map(function (g) { return g.l.SKU + ' còn ' + so(g.con); }).join('; ') : '';
+      if (thieu && !coVaiTro('CEO')) return bao('Đơn chưa giao đủ: ' + thieu + '. Hãy ghi số giao thật. Nếu khách đồng ý nhận thiếu thì CEO chuyển.', true);
+      hoi(thieu ? 'Đơn chưa giao đủ: ' + thieu + '. Khách đồng ý nhận thiếu và vẫn chuyển sang "Đã xuất giao"?' : 'Chuyển đơn ' + ma + ' sang "' + b.dataset.sang + '"?', 'Chuyển', function () { luu(b, 'chuyenTrangThai', { ma: ma, v: x._v, sang: b.dataset.sang, nhanThieu: !!thieu }, function (r) { thay(D.don, function (y) { return y['Số'] === ma; }, r.don); ve(); bao('Đơn đã chuyển sang ' + r.don['Trạng thái'] + '.'); }); }); }; });
+  }
+  function noiHuy(ma, x) {
+    function xong(cau) { return function (r) { thay(D.don, function (y) { return y['Số'] === ma; }, r.don); ve(); bao(cau); }; }
+    if ($('#suapo')) $('#suapo').onclick = function () {
+      nhapNhanh('Số PO của khách', truong('po', 'Số PO ghi trên đơn đặt hàng của khách', x['PO khách'], '', 'maxlength="100" autocomplete="off"'), null, function (nut, f, dong, hong) { luu(nut, 'luuPO', { ma: ma, v: x._v, po: layGiaTri(f).po }, function (r) { dong(); xong('Đã lưu số PO.')(r); }, hong); }, null, 'Lưu');
+    };
+    if ($('#huydon')) $('#huydon').onclick = function () {
+      nhapNhanh('Hủy đơn ' + ma, '<p style="margin-bottom:14px">Đơn vẫn được giữ lại và ghi vào nhật ký. Chỉ CEO khôi phục được.</p><label>Lý do hủy (bắt buộc)<textarea name="lyDo" required maxlength="1000"></textarea></label>', null, function (nut, f, dong, hong) { luu(nut, 'huyDon', { ma: ma, v: x._v, lyDo: layGiaTri(f).lyDo }, function (r) { dong(); xong('Đã hủy đơn ' + ma + '.')(r); }, hong); }, null, 'Hủy đơn');
+    };
+    if ($('#khoiphuc')) $('#khoiphuc').onclick = function () { var b = this; hoi('Khôi phục đơn ' + ma + ' về bước "' + x['Trạng thái'] + '"?', 'Khôi phục', function () { luu(b, 'khoiPhucDon', { ma: ma, v: x._v }, xong('Đã khôi phục đơn ' + ma + '.')); }); };
+  }
+
+  /* ----- Đợt giao hàng ----- */
+  function nhanDot(d) { var n = cachNgay(d.ngay); return d.xong ? '<span class="nhan tot">Đã giao</span>' : n !== null && n < 0 ? '<span class="nhan huy">Trễ ' + -n + ' ngày</span>' : '<span class="nhan lam">Chờ giao</span>'; }
+  function khoiGiao(ma, hang, dangLam) {
+    var dat = dangLam && coVaiTro('CEO', 'SALES', 'SANXUAT'), ghi = dangLam && coVaiTro('CEO', 'SANXUAT'), ten = {}; dongCua(ma).forEach(function (l) { ten[l['Dòng']] = l.SKU; });
+    return '<section class="the gh"><div class="dau"><h2 style="margin:0">Giao hàng</h2><div>' + (dat ? '<button class="nut nho" id="themdot">Thêm đợt giao</button>' : '') + '</div></div>' + (hang.length ?
+      '<table class="gon"><thead><tr><th>Sản phẩm</th><th class="s">Đặt</th><th class="s">Đã giao</th><th class="s">Còn phải giao</th></tr></thead><tbody>' + demGiao(ma).map(function (g) { return '<tr><td><b>' + h(g.l.SKU) + '</b>' + (g.giao > g.dat ? ' <span class="tre">Giao vượt ' + so(g.giao - g.dat) + '</span>' : g.xep > g.dat ? ' <span class="tre">Các đợt vượt số đặt ' + so(g.xep - g.dat) + '</span>' : '') + '</td><td class="s" data-t="Đặt">' + so(g.dat) + '</td><td class="s" data-t="Đã giao">' + so(g.giao) + '</td><td class="s" data-t="Còn phải giao">' + so(g.con) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      hang.map(function (d) {
+        return '<div class="dot" data-dot="' + d.so + '"><h3>Đợt ' + d.so + ' ' + nhanDot(d) + '</h3><small class="dem">Dự kiến ' + (ngay(d.ngay) || 'chưa có ngày') + (d.thuc ? ', giao thật ' + ngay(d.thuc) : '') + (d.chungTu ? ', chứng từ ' + h(d.chungTu) : '') + '</small><ul>' + d.dong.map(function (r) { return '<li>' + h(ten[r['Dòng']] || 'Dòng ' + r['Dòng']) + ': dự kiến ' + so(r['SL dự kiến']) + (d.xong ? ', đã giao <b>' + so(r['SL giao thật'] || 0) + '</b>' : '') + '</li>'; }).join('') + '</ul>' + (d.ghiChu ? '<small class="dem">' + h(d.ghiChu) + '</small>' : '') +
+          (ghi || (dat && !d.xong) ? '<div class="cuoi">' + (ghi ? '<button class="nut nho' + (d.xong ? '' : ' chinh') + '" data-ghi>' + (d.xong ? 'Sửa số đã giao' : 'Ghi đã giao') + '</button>' : '') + (dat && !d.xong ? '<button class="nut nho" data-suadot>Sửa đợt</button><button class="nut nho" data-bo>Bỏ đợt</button>' : '') + '</div>' : '') + '</div>';
+      }).join('') : '<p class="dem">Chưa chia đợt. Nếu giao một lần thì không cần thêm đợt.</p>') + '</section>';
+  }
+  function noiGiao(ma, x, hang) {
+    function nhan(cau) { return function (r) { D.giaoHang = (D.giaoHang || []).filter(function (y) { return y['Số đơn'] !== ma; }).concat(r.giaoHang); var y = window.scrollY; ve(); window.scrollTo(0, y); bao(cau); }; }
+    function oSo(ds) { return ds.map(function (o) { var s = sp(o.sku); return '<label class="rong">' + h(o.sku + (s ? ', ' + s['Product Name'] + ' ' + s.Dimensions : '')) + '<input data-mh="' + h(o.dong) + '" type="number" min="0" step="1" required inputmode="numeric" value="' + h(o.sl) + '"><small class="dem">' + h(o.nhac) + '</small></label>'; }).join(''); }
+    function laySo(f) { return $$('[data-mh]', f).map(function (i) { return { dong: Number(i.dataset.mh), sl: Number(i.value) }; }); }
+    function theo(d, r) { return demGiao(ma).filter(function (g) { return Number(g.l['Dòng']) === Number(r['Dòng']); })[0]; }
+    function formDot(d) {
+      var ds = demGiao(ma).map(function (g) { var r = d && d.dong.filter(function (y) { return Number(y['Dòng']) === Number(g.l['Dòng']); })[0], cu = r ? Number(r['SL dự kiến']) || 0 : 0, con = Math.max(0, g.dat - g.xep + cu); return { dong: g.l['Dòng'], sku: g.l.SKU, sl: d ? cu : con, nhac: 'Đặt ' + so(g.dat) + ', chưa xếp vào đợt khác ' + so(con) + '. Không đi đợt này thì để 0.' }; });
+      var n = d ? d.so : hang.reduce(function (t, y) { return Math.max(t, y.so); }, 0) + 1;
+      nhapNhanh((d ? 'Sửa đợt ' : 'Thêm đợt ') + n, '<div class="luoi">' + truong('ngay', 'Ngày giao dự kiến (bắt buộc)', d ? d.ngay : hang.length ? '' : x['Ngày giao dự kiến'], 'date', 'required') + oSo(ds) + truong('ghiChu', 'Ghi chú', d ? d.ghiChu : '', 'dai') + '</div>', null, function (nut, f, dong, hong) {
+        var g = layGiaTri(f); luu(nut, 'luuDot', { ma: ma, dot: n, v: d ? d.v : '', ngay: g.ngay, ghiChu: g.ghiChu, dong: laySo(f) }, function (r) { dong(); nhan('Đã lưu đợt ' + n + '.')(r); }, hong);
+      }, null, 'Lưu');
+    }
+    function formGhi(d) {
+      nhapNhanh((d.xong ? 'Sửa số đã giao, đợt ' : 'Ghi đã giao, đợt ') + d.so, '<div class="luoi">' + truong('ngay', 'Ngày giao thật', d.thuc || D.homNay, 'date', 'max="' + D.homNay + '"') + truong('chungTu', 'Số chứng từ', d.chungTu, '', 'maxlength="200" autocomplete="off"') + oSo(d.dong.map(function (r) { var g = theo(d, r); return { dong: r['Dòng'], sku: g ? g.l.SKU : 'Dòng ' + r['Dòng'], sl: d.xong ? r['SL giao thật'] || 0 : r['SL dự kiến'], nhac: 'Dự kiến ' + so(r['SL dự kiến']) }; })) + '</div>' + (d.xong ? '<p class="dem" style="margin-top:14px">Nếu ghi nhầm đợt chưa giao: xóa ngày và để mọi số bằng 0.</p>' : ''), null, function (nut, f, dong, hong) {
+        var g = layGiaTri(f); luu(nut, 'ghiGiao', { ma: ma, dot: d.so, v: d.v, ngay: g.ngay, chungTu: g.chungTu, dong: laySo(f) }, function (r) { dong(); nhan('Đã lưu số giao của đợt ' + d.so + '.')(r); }, hong);
+      }, null, 'Lưu');
+    }
+    if ($('#themdot')) $('#themdot').onclick = function () { formDot(null); };
+    $$('[data-dot]').forEach(function (o) {
+      var d = hang.filter(function (y) { return y.so === Number(o.dataset.dot); })[0], g = $('[data-ghi]', o), s = $('[data-suadot]', o), b = $('[data-bo]', o);
+      if (g) g.onclick = function () { formGhi(d); }; if (s) s.onclick = function () { formDot(d); };
+      if (b) b.onclick = function () { hoi('Bỏ đợt ' + d.so + ' của đơn ' + ma + '? Nội dung cũ vẫn còn trong nhật ký.', 'Bỏ đợt', function () { luu(b, 'boDot', { ma: ma, dot: d.so, v: d.v }, nhan('Đã bỏ đợt ' + d.so + '.')); }); };
+    });
   }
   function noiDuyet(ma, x) {
     var b = $('[data-duyet]'); if (!b) return;
@@ -327,11 +397,12 @@
   }
   var LOGO = new Image(); LOGO.src = 'logo.png'; // logo màu cho báo giá
   function xemBaoGia(m, ma) {
-    var x = don(ma); if (!x) return khongThay(m, 'don'); if (x['Tổng tiền'] === undefined) return di('don/' + ma);
+    var x = don(ma); if (!x) return khongThay(m, 'don'); if (x['Tổng tiền'] === undefined || daHuy(x)) return di('don/' + ma);
     var B = window.PEFSO_BAO_GIA, k = khach(x['Mã KH']) || { Ten_cong_ty: x['Mã KH'] }, b = B.noiDung(x, dongCua(ma), k, sp, D.congTy || {}, D.nguoi), logo = LOGO.src, chua = choDuyet(x);
     if (chua) { m.innerHTML = dau('Báo giá ' + b.so, coVaiTro('CEO') ? '<button class="nut chinh" data-duyet>Duyệt giá</button>' : '') + '<p class="bao nhe">Bản xem trước. CEO duyệt giá xong mới tải và gửi khách được.</p>' + B.html(b, h, h(logo), true); noiDuyet(ma, x); return; }
     var thu = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(k.Email || '') + '&su=' + encodeURIComponent('PEFSO quotation ' + b.so) + '&body=' + encodeURIComponent('Dear ' + (k.Nguoi_lien_he || 'Sir or Madam') + ',\n\nThank you for your interest in our products. Please find our quotation ' + b.so + ' attached.\n\nIf you would like us to change any item, quantity or delivery term, just let me know.\n\nBest regards,\n' + D.nguoi.ten + '\n' + b.cty.ten);
     m.innerHTML = dau('Báo giá ' + b.so, '<button class="nut chinh" id="taipdf">Tải PDF</button><button class="nut" id="guipdf" hidden>Gửi file</button><a class="nut" target="_blank" rel="noopener noreferrer" href="' + h(thu) + '">Soạn email</a>') + '<p class="dem">Tải PDF về máy, rồi đính kèm vào email.<span id="ggui" hidden> Hoặc bấm Gửi file để chuyển thẳng PDF sang Zalo, WhatsApp hay email.</span></p>' + B.html(b, h, h(logo));
+    if (hetHan(x)) $('.dau', m).insertAdjacentHTML('afterend', '<p class="bao">Báo giá đã hết hiệu lực từ sau ngày ' + ngay(hanBaoGia(x)) + '. Cần CEO duyệt lại giá trước khi gửi khách.</p>');
     var thuFile; try { thuFile = new File([new Blob(['x'])], 'x.pdf', { type: 'application/pdf' }); $('#guipdf').hidden = !(navigator.canShare && navigator.canShare({ files: [thuFile] })); $('#ggui').hidden = $('#guipdf').hidden; } catch (e) { /* máy không hỗ trợ gửi file */ }
     var san = null; function tao() { if (!san) san = B.pdf(b, LOGO).catch(function (e) { san = null; throw e; }); return san; }
     if (!$('#guipdf').hidden) tao().catch(function () {}); // tạo sẵn để nút Gửi mở ngay khi bấm
@@ -341,9 +412,9 @@
   function taiFile(ten, f) { var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = ten; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
   function suaDon(m, ma) {
     var moi = ma === 'moi', x = moi ? { 'Tiền tệ': 'USD', 'Mã KH': donMoiCho, 'Hiệu lực (ngày)': D.danhMuc.hieuLuc } : don(ma); if (!x) return khongThay(m, 'don'); donMoiCho = '';
-    if (!coVaiTro('CEO', 'SALES') || (!moi && x['Trạng thái'] !== 'Báo giá')) return di('don' + (moi ? '' : '/' + ma));
+    if (!coVaiTro('CEO', 'SALES') || (!moi && (daHuy(x) || x['Trạng thái'] !== 'Báo giá'))) return di('don' + (moi ? '' : '/' + ma));
     var tenKH = function (k) { return k.Ma_KH + ' ' + k.Ten_cong_ty; }, k0 = khach(x['Mã KH']), dong = moi ? [{}] : dongCua(ma);
-    m.innerHTML = dau(moi ? 'Tạo báo giá' : 'Sửa ' + ma) + '<form><div class="the"><div class="luoi"><div class="rong kem"><label>Khách hàng (bắt buộc)<input id="kh" list="dskh" required autocomplete="off" placeholder="Gõ tên hoặc mã khách" value="' + h(k0 ? tenKH(k0) : '') + '"></label><button type="button" class="nut" id="khmoi">Khách mới</button></div><datalist id="dskh">' + D.khach.map(function (k) { return '<option value="' + h(tenKH(k)) + '">'; }).join('') + '</datalist>' + truong('Ngày giao dự kiến', 'Ngày giao dự kiến', x['Ngày giao dự kiến'], 'date') + '<label>Tiền tệ<select name="Tiền tệ">' + luaChon(D.danhMuc.tienTe, x['Tiền tệ']) + '</select></label><label>Incoterms<select name="Incoterms">' + luaChon(D.danhMuc.incoterms, x['Incoterms'], 'Chưa chọn') + '</select></label>' + truong('Nơi giao', 'Nơi giao, cảng', x['Nơi giao']) + truong('Điều khoản thanh toán', 'Điều khoản thanh toán', x['Điều khoản thanh toán']) + truong('Tỷ lệ đặt cọc (%)', 'Đặt cọc (%)', x['Tỷ lệ đặt cọc (%)'], 'number', 'min="0" max="100" step="any" inputmode="decimal"') + truong('Phí vận chuyển', 'Phí vận chuyển', x['Phí vận chuyển'], 'number', 'min="0" step="any" inputmode="decimal"') + truong('Hiệu lực (ngày)', 'Hiệu lực báo giá (ngày)', x['Hiệu lực (ngày)'] || D.danhMuc.hieuLuc, 'number', 'min="1" max="365" step="1" inputmode="numeric"') + truong('Số báo giá', 'Số báo giá gửi khách', x['Số báo giá']) + '</div></div><div class="the"><h2>Sản phẩm</h2><datalist id="dssp">' + D.sanPham.map(function (s) { return '<option value="' + h(s.SKU) + '">' + h(s['Product Name'] + ', ' + s.Dimensions) + '</option>'; }).join('') + '</datalist><div id="cacdong"></div><div class="cuoi"><button type="button" class="nut nho" id="themdong">Thêm dòng</button><button type="button" class="nut nho" id="spmoi">Tạo sản phẩm mới</button></div><div class="tong"><span>Tổng tiền</span><b id="tong"></b></div></div><div class="cuoi"><button class="nut chinh" id="ld">Lưu báo giá</button><a class="nut" href="#/don' + (moi ? '' : '/' + encodeURIComponent(ma)) + '">Hủy</a></div></form>';
+    m.innerHTML = dau(moi ? 'Tạo báo giá' : 'Sửa ' + ma) + '<form><div class="the"><div class="luoi"><div class="rong kem"><label>Khách hàng (bắt buộc)<input id="kh" list="dskh" required autocomplete="off" placeholder="Gõ tên hoặc mã khách" value="' + h(k0 ? tenKH(k0) : '') + '"></label><button type="button" class="nut" id="khmoi">Khách mới</button></div><datalist id="dskh">' + D.khach.map(function (k) { return '<option value="' + h(tenKH(k)) + '">'; }).join('') + '</datalist>' + truong('Ngày giao dự kiến', 'Ngày giao dự kiến', x['Ngày giao dự kiến'], 'date') + '<label>Tiền tệ<select name="Tiền tệ">' + luaChon(D.danhMuc.tienTe, x['Tiền tệ']) + '</select></label><label>Incoterms<select name="Incoterms">' + luaChon(D.danhMuc.incoterms, x['Incoterms'], 'Chưa chọn') + '</select></label>' + truong('Nơi giao', 'Nơi giao, cảng', x['Nơi giao']) + truong('Điều khoản thanh toán', 'Điều khoản thanh toán', x['Điều khoản thanh toán']) + truong('Tỷ lệ đặt cọc (%)', 'Đặt cọc (%)', x['Tỷ lệ đặt cọc (%)'], 'number', 'min="0" max="100" step="any" inputmode="decimal"') + truong('Phí vận chuyển', 'Phí vận chuyển', x['Phí vận chuyển'], 'number', 'min="0" step="any" inputmode="decimal"') + truong('Hiệu lực (ngày)', 'Hiệu lực báo giá (ngày)', x['Hiệu lực (ngày)'] || D.danhMuc.hieuLuc, 'number', 'min="1" max="365" step="1" inputmode="numeric"') + truong('Số báo giá', 'Số báo giá gửi khách', x['Số báo giá']) + truong('PO khách', 'Số PO của khách', x['PO khách'], '', 'maxlength="100" autocomplete="off"') + '</div></div><div class="the"><h2>Sản phẩm</h2><datalist id="dssp">' + D.sanPham.map(function (s) { return '<option value="' + h(s.SKU) + '">' + h(s['Product Name'] + ', ' + s.Dimensions) + '</option>'; }).join('') + '</datalist><div id="cacdong"></div><div class="cuoi"><button type="button" class="nut nho" id="themdong">Thêm dòng</button><button type="button" class="nut nho" id="spmoi">Tạo sản phẩm mới</button></div><div class="tong"><span>Tổng tiền</span><b id="tong"></b></div></div><div class="cuoi"><button class="nut chinh" id="ld">Lưu báo giá</button><a class="nut" href="#/don' + (moi ? '' : '/' + encodeURIComponent(ma)) + '">Hủy</a></div></form>';
     var f = $('form', m), o = $('#cacdong');
     function themDong(l) {
       var d = document.createElement('div'); d.className = 'dongdon';

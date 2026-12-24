@@ -26,7 +26,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO.
 4. **Sales không được gửi báo giá khi CEO chưa duyệt giá.** Sửa báo giá đã duyệt thì phải duyệt lại.
 5. **Tìm cột theo tên ở dòng 1**, không theo vị trí. Không đổi tên, xóa hay chèn cột vào giữa. Cột mới thêm ở cuối, trong `caiDat()`.
-6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master.
+6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master, các cột tiêu đề cam của file kế hoạch sản xuất (`SKU`, `Tiến độ` ở tab `Giao-hang`).
 7. **Chữ người dùng nhập phải đi qua `chu()`** trước khi ghi Sheet (chặn công thức, giữ số 0 và dấu + của điện thoại). Khi hiện ra HTML phải qua `h()`.
 8. **Mọi thao tác ghi nằm trong `khoa()`**, có so phiên bản dòng (`_v`) để không đè bản người khác vừa sửa, và có `ghiNhatKy()`.
 9. **Không bao giờ hiện dữ liệu mẫu trong app thật.** Lỗi máy chủ thì báo lỗi.
@@ -36,9 +36,11 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 
 - Trạng thái đơn, đi từng bước: Báo giá, Đã chốt, Đang sản xuất, Đã đóng gói, Đã xuất giao, Đã thu tiền, Đóng. Ai được chuyển bước nào: xem `DUOC_CHUYEN`. Chỉ CEO được lùi bước.
 - Số đơn `DBH-2026-0001`, mã khách `KH-0001`, do máy chủ cấp.
-- Mã sản phẩm `XX-<kiểu và cỡ>-NN`: Banneton dùng `BN` (rổ), `LN` (lót), `AC` (phụ kiện); que mây `RT`; tre `BM`. Không dùng tiền tố `PF`.
+- Mã sản phẩm `XX-<kiểu và cỡ>-NN`: Banneton dùng `BN` (rổ), `LN` (lót), `AC` (phụ kiện); que mây `RT`; tre `BM`; túi PVC `PV`. Không dùng tiền tố `PF`.
 - Sản phẩm thêm từ app luôn là `Draft`, duyệt trong file Product Master.
-- Báo giá có hiệu lực 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá.
+- Báo giá có hiệu lực 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá. Hết hiệu lực thì không chốt được, CEO duyệt lại là tính lại từ hôm đó.
+- Hủy đơn chỉ ghi `Ngày hủy`, `Người hủy`, `Lý do hủy`; `Trạng thái` giữ bước lúc hủy. Đếm hay lọc đơn phải loại đơn có `Ngày hủy`.
+- Đợt giao chỉ lưu ở tab `Giao-hang` của file kế hoạch sản xuất, nối bằng `Số đơn` + `Dòng`. Đơn đang có đợt giao thì không đưa về Báo giá, để số dòng không bị lệch.
 - Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
 - MISA giữ sổ kế toán chính thức. App chỉ theo dõi công nợ.
 
@@ -57,6 +59,7 @@ node thu/cai-dat.js              # hàm caiDat()
 python3 thu/giao-dien.py         # giao diện, PDF (cần playwright và Chrome)
 python3 thu/phan-quyen.py        # phân quyền, xem thử vai
 python3 thu/cai-app-dang-nhap.py # cài app, đăng nhập, mất mạng
+node thu/don-hang.js             # giao diện bản 1.4: PO, đợt giao, hủy đơn, hết hiệu lực, túi PVC (cần playwright cho Node)
 ```
 
 Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
