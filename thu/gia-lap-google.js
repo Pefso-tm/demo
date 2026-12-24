@@ -29,20 +29,33 @@
   G.taoGoogle = function (files, thuocTinh) {
     var cache = {}, F = {};
     Object.keys(files).forEach(function (id) { F[id] = Object.keys(files[id]).map(function (t) { return new Sheet(t, files[id][t]); }); });
-    var dem = 0;
+    var dem = 0, FILE = { root: { name: 'root', parents: [] } };
+    /* Drive giả: tạo thư mục, tải file lên, đọc, chuyển thư mục. Đặt FILE.hong = true để thử lúc Drive lỗi. */
+    function drive(u, o) {
+      function tra(m, x, byte) { return { getResponseCode: function () { return m; }, getContentText: function () { return JSON.stringify(x); }, getBlob: function () { return { getBytes: function () { return byte; } }; } }; }
+      if (FILE.hong) return tra(500, { error: 'hong' }); if (o.headers.Authorization !== 'Bearer the-thu') return tra(401, {});
+      var ma = (/files\/([^?]+)/.exec(u) || [])[1], x, id; if (ma && (!FILE[ma] || FILE[ma].xoa)) return tra(404, {});
+      if (/^upload/.test(u.split('googleapis.com/')[1])) { var p = o.payload.split('\r\n\r\n'); x = JSON.parse(p[1].split('\r\n--')[0]); x.b64 = p[2].split('\r\n--')[0]; }
+      else if (o.method === 'post') x = JSON.parse(o.payload);
+      if (x) { if ((x.parents || []).some(function (q) { return !FILE[q] || FILE[q].xoa; })) return tra(404, {}); if ((x.parents || []).some(function (q) { return FILE[q].rac; })) return tra(200, { id: 'RAC', trashed: true }); id = 'FILE-DRIVE-' + Object.keys(FILE).length; x.parents = x.parents || ['root']; FILE[id] = x; return tra(200, { id: id }); }
+      if (o.method === 'patch') { FILE[ma].parents = [/addParents=([^&]+)/.exec(u)[1]]; return tra(200, {}); }
+      if (/alt=media/.test(u)) return tra(200, {}, giaiMa(FILE[ma].b64)); return tra(200, { parents: FILE[ma].parents });
+    }
+    function giaiMa(s) { return Array.prototype.map.call(atob(s), function (c) { var n = c.charCodeAt(0); return n > 127 ? n - 256 : n; }); }
     return {
-      F: F, cache: cache,
+      F: F, cache: cache, FILE: FILE, ScriptApp: { getOAuthToken: function () { return 'the-thu'; } },
       SpreadsheetApp: { DataValidationCriteria: { VALUE_IN_LIST: 'DS' }, flush: function () {}, openById: function (id) { if (!F[id]) throw new Error('Không mở được file'); return { getSheetByName: function (t) { return F[id].filter(function (s) { return s.ten === t; })[0] || null; }, getSpreadsheetTimeZone: function () { return 'Etc/GMT'; } }; } },
       PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return thuocTinh[k] || null; }, setProperty: function (k, v) { thuocTinh[k] = v; }, getProperties: function () { return Object.assign({}, thuocTinh); }, deleteProperty: function (k) { delete thuocTinh[k]; } }; } },
       CacheService: { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; }, remove: function (k) { delete cache[k]; } }; } },
       LockService: { getScriptLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } },
       ContentService: { MimeType: { JSON: 1 }, createTextOutput: function (t) { return { t: t, setMimeType: function () { return this; } }; } },
-      UrlFetchApp: { fetch: function (u) { var t; try { t = JSON.parse(decodeURIComponent(u.split('id_token=')[1])); } catch (e) { t = null; } return { getResponseCode: function () { return t ? 200 : 400; }, getContentText: function () { return JSON.stringify(t); } }; } },
+      UrlFetchApp: { fetch: function (u, o) { if (u.indexOf('https://www.googleapis.com/') === 0) return drive(u, o); var t; try { t = JSON.parse(decodeURIComponent(u.split('id_token=')[1])); } catch (e) { t = null; } return { getResponseCode: function () { return t ? 200 : 400; }, getContentText: function () { return JSON.stringify(t); } }; } },
       Utilities: {
         DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
         getUuid: function () { dem++; return ('00000000' + dem).slice(-8) + '-' + (Math.random().toString(16) + '000000000000000').slice(2, 14) + '-0000-0000-00000'; },
         computeDigest: function (a, s) { var k = []; for (var n = 0; n < 4; n++) { var x = 2166136261 ^ (n * 7919); for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); k.push(x >>> 0); } return k; },
-        base64Encode: function (k) { return k.map(function (x) { return ('0000000' + x.toString(16)).slice(-8); }).join(''); },
+        base64Decode: giaiMa,
+        base64Encode: function (k) { if (k.length !== 4 || k.every(function (x) { return x < 256; })) { var t = ''; k.forEach(function (x) { t += String.fromCharCode(x & 255); }); return btoa(t); } return k.map(function (x) { return ('0000000' + x.toString(16)).slice(-8); }).join(''); },
         formatDate: function (d, z, f) { var t = new Date(d.getTime() + (z === 'Asia/Ho_Chi_Minh' ? 252e5 : 0)).toISOString(); return f.length > 10 ? t.slice(0, 10) + ' ' + t.slice(11, 19) : t.slice(0, 10); }
       }
     };
@@ -65,10 +78,33 @@
     // Đơn số 2 giao hai đợt: đợt 1 đã giao thiếu, đợt 2 chưa giao.
     var gh = [['Số đơn', 'Dòng', 'Đợt', 'Ngày dự kiến', 'SL dự kiến', 'Ngày giao thật', 'SL giao thật', 'Số chứng từ', 'SKU', 'Tiến độ', 'Ghi chú', 'Ngày tạo', 'Ngày sửa', 'Người sửa']];
     [[1, 1, -5, 300, -4, 280, 'CT-THU-01'], [2, 1, -5, 300, -4, 300, 'CT-THU-01'], [1, 2, 3, 320, '', '', ''], [2, 2, 3, 300, '', '', '']].forEach(function (x) { gh.push(['DBH-' + nam + '-0002', x[0], x[1], n(x[2]), x[3], x[4] === '' ? '' : n(x[4]), x[5], x[6], '', '', '', n(-10), n(-4), 'sanxuat@vidu.test']); });
+    // Nhà cung cấp, tài khoản, tiền chi: tên và số tài khoản đều bịa.
+    var N = nam + '-', kyNay = nay.slice(0, 7);
+    var ncc = [['Ma_NCC', 'Ten_cong_ty', 'Loai_NCC', 'Mat_hang_dich_vu', 'Nguoi_lien_he', 'Dien_thoai', 'Email', 'Dia_chi', 'Dieu_kien_thanh_toan', 'Danh_gia', 'Trang_thai', 'Thu_muc_ho_so_link', 'Ghi_chu', 'Duyet', 'Nguoi_them', 'Nguoi_duyet', 'Ngay_duyet', 'Ly_do_tra'],
+      ['NCC-0001', 'Xưởng mây Thử Nghiệm', 'Gia công', 'Đan rổ mây', 'Người liên hệ A', '0900000001', '', 'Hà Nội', '7 ngày sau khi nhận hàng', 'DANH-GIA-KIN', 'Đang dùng', '', 'GHI-CHU-NCC-KIN', 'Đã duyệt', 'ceo@vidu.test', 'ceo@vidu.test', n(-90), ''],
+      ['NCC-0002', 'Vận tải Ví Dụ', 'Dịch vụ', 'Vận chuyển ra cảng', 'Người liên hệ B', '0900000002', '', 'Hải Phòng', '', '', 'Đang dùng', '', '', 'Đã duyệt', 'ketoan@vidu.test', 'ceo@vidu.test', n(-80), ''],
+      ['NCC-0003', 'Cơ sở đan Mẫu Mới', 'Gia công', 'Đan rổ oval', 'Người liên hệ C', '0900000003', '', 'Hưng Yên', '', '', 'Đang dùng', '', '', 'Chờ duyệt', 'sanxuat@vidu.test', '', '', ''],
+      ['NCC-0004', 'Nhà cung cấp cũ (thử)', 'Mua hàng', '', '', '', '', '', '', '', 'Đang báo giá', '', '', '', '', '', '', '']];
+    var tk = [['Ma_TK', 'Ma_NCC', 'Ngan_hang', 'So_tai_khoan', 'Chu_tai_khoan', 'Chi_nhanh', 'SWIFT', 'Trang_thai', 'Nguoi_nhap', 'Ngay_nhap', 'Nguoi_duyet', 'Ngay_duyet', 'Ly_do'],
+      ['TK-0001', 'NCC-0001', 'Vietcombank', '0011223344550', 'XUONG MAY THU NGHIEM', '', '', 'Đang dùng', 'ketoan@vidu.test', n(-90), 'ceo@vidu.test', n(-90), ''],
+      ['TK-0002', 'NCC-0002', 'ACB', '99887766554', 'VAN TAI VI DU', '', '', 'Đang dùng', 'ketoan@vidu.test', n(-80), 'ceo@vidu.test', n(-80), ''],
+      ['TK-0003', 'NCC-0003', 'Techcombank', '19012345678901', 'NGUOI THU C', '', '', 'Chờ duyệt', 'sanxuat@vidu.test', n(-1), '', '', '']];
+    var dc = [['Số', 'Ngày lập', 'Người lập', 'Loại chi', 'Mã NCC', 'Người nhận', 'Nội dung', 'Số tiền', 'Tiền tệ', 'Hạn trả', 'Cách trả', 'Trạng thái', 'Người duyệt', 'Ngày duyệt', 'Ý kiến CEO', 'Mã chi cố định', 'Kỳ', 'Ngày hủy', 'Người hủy', 'Lý do hủy', 'Ngày sửa', 'Người sửa'],
+      ['DC-' + N + '0001', n(-12), 'sanxuat@vidu.test', 'Gia công', 'NCC-0001', 'Xưởng mây Thử Nghiệm', 'Gia công thô 600 rổ tròn', 24000000, 'VND', n(4), 'Chuyển khoản', 'Đã duyệt', 'ceo@vidu.test', n(-11), '', '', '', '', '', '', n(-11), 'ceo@vidu.test'],
+      ['DC-' + N + '0002', n(-6), 'sales@vidu.test', 'Vận chuyển và xuất hàng', 'NCC-0002', 'Vận tải Ví Dụ', 'Xe chở hàng ra cảng', 3500000, 'VND', n(-2), 'Chuyển khoản', 'Đã duyệt', 'ceo@vidu.test', n(-5), '', '', '', '', '', '', n(-5), 'ceo@vidu.test'],
+      ['DC-' + N + '0003', n(-1), 'sanxuat@vidu.test', 'Nguyên liệu', 'NCC-0001', 'Xưởng mây Thử Nghiệm', 'Sợi mây cho hai đơn', 9000000, 'VND', n(6), 'Tiền mặt', 'Chờ duyệt', '', '', '', '', '', '', '', '', n(-1), 'sanxuat@vidu.test']];
+    var dcd = [['Số đề nghị', 'Số đơn', 'Số tiền'], ['DC-' + N + '0001', 'DBH-' + N + '0002', 24000000], ['DC-' + N + '0002', 'DBH-' + N + '0003', 3500000], ['DC-' + N + '0003', 'DBH-' + N + '0002', 5000000], ['DC-' + N + '0003', 'DBH-' + N + '0003', 4000000]];
+    var pc = [['Số phiếu', 'Ngày trả', 'Số đề nghị', 'Số tiền trả', 'Phí ngân hàng (VND)', 'Tiền tệ', 'Tỷ giá', 'Thành tiền VND', 'Cách trả', 'Trả từ', 'Mã TK nhận', 'Số chứng từ', 'Ghi chú', 'Ngày hủy', 'Người hủy', 'Lý do hủy', 'Ngày tạo', 'Người tạo'],
+      ['PC-' + N + '0001', n(-8), 'DC-' + N + '0001', 10000000, 0, 'VND', 1, 10000000, 'Chuyển khoản', 'Ngân hàng thử', 'TK-0001', 'UNC-THU-01', '', '', '', '', n(-8), 'ketoan@vidu.test']];
+    var cd = [['Mã', 'Tên khoản', 'Loại chi', 'Mã NCC', 'Người nhận', 'Cách trả', 'Số tiền', 'Tiền tệ', 'Ngày trả', 'Từ kỳ', 'Đến kỳ', 'Trạng thái', 'Người duyệt', 'Ngày duyệt', 'Người sửa'],
+      ['CD-0001', 'Điện nước xưởng', 'Xưởng và điện nước', 'NCC-0002', 'Vận tải Ví Dụ', 'Chuyển khoản', 5000000, 'VND', 31, kyNay, '', 'Đang dùng', 'ceo@vidu.test', n(-30), 'ceo@vidu.test'],
+      ['CD-0002', 'Lương toàn xưởng', 'Lương', '', '', 'Theo bảng kê', 77000000, 'VND', 5, kyNay, '', 'Đang dùng', 'ceo@vidu.test', n(-30), 'ceo@vidu.test']];
+    var ct = [['Mã CT', 'Nhóm', 'Loại', 'Số đề nghị', 'Số phiếu', 'Mã NCC', 'Tên file', 'Mã file', 'Người tải', 'Ngày tải', 'Ngày hủy', 'Người hủy', 'Lý do hủy']];
     return {
+      nc: { Nha_cung_cap: ncc, Tai_khoan_NCC: tk, Gia_theo_NCC: [['Ma_NCC', 'SKU', 'Don_gia'], ['NCC-0001', 'BN-R185-01', 'GIA-MUA-BI-MAT']] },
       kh: { Khach_hang: [kh].concat(ten.map(function (t, i) { return ['KH-000' + (i + 1), '', t[0], 'Người liên hệ ' + (i + 1), t[1], '', 'khach' + (i + 1) + '@example.com', '', '', '', '', '', i < 2 ? 'Cao' : '', i === 5 ? '' : i === 6 ? 'sales2@vidu.test' : 'sales@vidu.test', t[3], t[2], '']; })), KH_theo_dong_hang: [['Ma_KH', 'Ma_cu', 'Ten_cong_ty', 'Dong_san_pham', 'Trang_thai', 'Nhom_giao_dich_cu', 'Lich_su_giao_dich', 'San_pham', 'Vat_lieu', 'So_luong', 'Viec_tiep_theo', 'Ngay_ra_soat', 'Nguon_email', 'Ghi_chu', 'Ngay_hen']].concat(ten.map(function (t, i) { return ['KH-000' + (i + 1), '', t[0], t[2], t[3], '', '', '', '', '', i === 2 ? 'Hỏi phản hồi về hàng mẫu' : i === 4 ? 'Gửi lại báo giá que 3 mm' : '', '', '', '', i === 2 ? n(1) : i === 4 ? n(4) : '']; })) },
       sp: { 'Product Master': [['SKU', 'Supplier SKU • mã NCC / mã cũ', 'Category', 'Subcategory', 'Product Name', 'Dimensions', 'Unit', 'Status', 'QA • kiểm tra', 'Shape', 'Material', 'Color', 'MOQ', 'Packing', 'Description', 'Matching SKU', 'Internal notes']].concat(P.map(function (p) { return [p[0], 'NCC-BI-MAT', 'Banneton', p[3], p[1], p[2], 'piece', 'Pending Approval', '=IF(RC[-8]="","","CHỜ DUYỆT")', { R: 'Round', L: 'Oblong', B: 'Baguette' }[/^(BN|LN)/.test(p[0]) ? p[0][3] : ''] || '', /^BN/.test(p[0]) ? 'Natural rattan' : '', '', '500', '', '', '', 'GHI-CHU-NOI-BO']; })) },
-      gd: { 'Don-ban-hang': don, 'Don-ban-hang-dong': dd, 'Thu-tien': tm },
+      gd: { 'Don-ban-hang': don, 'Don-ban-hang-dong': dd, 'Thu-tien': tm, 'De-nghi-chi': dc, 'De-nghi-chi-don': dcd, 'Chi-tien': pc, 'Chi-co-dinh': cd, 'Chung-tu': ct },
       kx: { 'Giao-hang': gh, 'Ke-hoach': ke },
       ch: { Cong_ty: [['Muc', 'Gia_tri'], ['Ten_cong_ty', 'PEFSO COMPANY LIMITED'], ['Dia_chi', '71/43 Chua Boc Street, Kim Lien Ward, Hanoi, 100000, Vietnam'], ['Dien_thoai', "+84 24 62920360"], ['Email', ''], ['Website', 'www.pefso.com'], ['Ghi_chu_bao_gia', '']], Nguoi_dung: [['Email', 'Ten', 'Vai_tro', 'Trang_thai', 'Ghi_chu'], ['ceo@vidu.test', 'Giám đốc (thử)', 'CEO', 'Đang dùng', ''], ['sales@vidu.test', 'Sales (thử)', 'SALES', 'Đang dùng', ''], ['ketoan@vidu.test', 'Kế toán (thử)', 'KETOAN', 'Đang dùng', ''], ['sanxuat@vidu.test', 'Sản xuất (thử)', 'SANXUAT', 'Đang dùng', ''], ['nghi@vidu.test', 'Đã nghỉ', 'CEO', 'Ngừng', ''], ['sales2@vidu.test', 'Sales hai (thử)', 'SALES', 'Đang dùng', '']], Nhat_ky: [['Thoi_gian', 'Email', 'Viec', 'Ma', 'Truoc', 'Sau']] }
     };

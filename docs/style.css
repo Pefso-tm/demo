@@ -103,3 +103,14 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 .giao{display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;bottom:12px;box-shadow:0 6px 24px #12352e26;z-index:3}.giao select{flex:1;width:auto;min-width:170px}.giao b{flex:none}
 .hainut{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:760px){.kem .onut{flex:1 0 100%}.hopchon{padding:18px 14px}.giao{bottom:calc(84px + env(safe-area-inset-bottom));padding:12px}.giao b{flex:1 0 100%}}
+
+/* Tiền chi, nhà cung cấp, chứng từ */
+.tienchi{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}.tienchi strong{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.chep{margin:14px 0 0}.chep li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px}.chep small,.chep b{display:block}.chep b{font-size:18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.nut.nho{min-height:44px}.chep .nut,.dsfile .nut,.hainut .nut,.vai .nut{flex:none}
+.chonfile{position:relative;overflow:hidden;color:var(--la);font-size:16px}.chonfile input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;height:100%}.chonfile:focus-within{outline:3px solid var(--la)}
+.dsfile{list-style:none;margin:12px 0 0;padding:0}.dsfile li{display:flex;align-items:center;gap:12px;padding:8px 0;margin:0;border-top:1px solid var(--vien)}.dsfile li>span:not(.nhan){flex:1;min-width:0;overflow-wrap:anywhere}.dsfile b,.dsfile small{display:block}.dsfile small{color:var(--mo);font-size:13.5px}.dsfile img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--vien)}
+.anhct{display:block;width:100%;height:auto;border-radius:10px;margin-top:12px}.chidon{padding:10px 0;border-bottom:1px solid var(--vien)}.chidon .onut{color:var(--la);font-size:15px}.tkso{margin-top:10px;grid-template-columns:minmax(100px,130px) minmax(0,1fr)}.tkso b{font-size:18px}
+.duyettk{border:2px solid var(--cam)}.congchi span{display:block}label small.dem{display:block;margin:4px 0 0;min-height:1.4em}
+@media(max-width:760px){.chidon .onut{flex:1 1 auto}}
+/* Menu 6 mục của CEO trên điện thoại nhỏ */
+@media(max-width:400px){.ben a:first-of-type:nth-last-of-type(6),.ben a:first-of-type:nth-last-of-type(6)~a{flex:1 1 auto;min-width:0;padding-left:0;padding-right:0;font-size:10.5px;letter-spacing:-.02em}}

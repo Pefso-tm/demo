@@ -1,9 +1,9 @@
 /**
  * PEFSO App: phần máy chủ. Chạy trong Google Apps Script, đọc và ghi vào các file Google Sheet gốc.
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
- * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
+ * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  */
-var PHIEN_BAN = '1.5.1';
+var PHIEN_BAN = '1.6.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -46,6 +46,13 @@ var BANG = {
   giaoHang: { file: 'SHEET_KHSX', tab: 'Giao-hang' },
   thuTien: { file: 'SHEET_GD', tab: 'Thu-tien' },
   keHoach: { file: 'SHEET_KHSX', tab: 'Ke-hoach' },
+  ncc: { file: 'SHEET_NCC', tab: 'Nha_cung_cap' },
+  taiKhoan: { file: 'SHEET_NCC', tab: 'Tai_khoan_NCC' },
+  deNghi: { file: 'SHEET_GD', tab: 'De-nghi-chi' },
+  deNghiDon: { file: 'SHEET_GD', tab: 'De-nghi-chi-don' },
+  chiTien: { file: 'SHEET_GD', tab: 'Chi-tien' },
+  coDinh: { file: 'SHEET_GD', tab: 'Chi-co-dinh' },
+  chungTu: { file: 'SHEET_GD', tab: 'Chung-tu' },
   nguoiDung: { file: 'SHEET_CH', tab: 'Nguoi_dung' },
   congTy: { file: 'SHEET_CH', tab: 'Cong_ty' },
   nhatKy: { file: 'SHEET_CH', tab: 'Nhat_ky' }
@@ -64,7 +71,17 @@ var COT = {
   // Mỗi lần tiền về một dòng. Ghi nhầm thì hủy phiếu, không xóa.
   thuTien: ['Số phiếu', 'Ngày thu', 'Số đơn', 'Số tiền về', 'Phí ngân hàng', 'Tiền tệ', 'Tỷ giá', 'Thành tiền VND', 'Số chứng từ', 'Ghi chú', 'Ngày hủy', 'Người hủy', 'Lý do hủy', 'Ngày tạo', 'Người tạo'],
   // Chỉ các cột nhập tay của tab Ke-hoach; các cột tiêu đề cam là công thức. App chỉ ghi, không gửi về giao diện.
-  keHoach: ['Số đơn', 'Dòng', 'PO khách', 'Ngày chốt', 'Mã KH', 'Khách hàng', 'SKU', 'Quy cách', 'SL đặt', 'ĐVT', 'Hạn giao', 'Tình trạng', 'Ghi chú']
+  keHoach: ['Số đơn', 'Dòng', 'PO khách', 'Ngày chốt', 'Mã KH', 'Khách hàng', 'SKU', 'Quy cách', 'SL đặt', 'ĐVT', 'Hạn giao', 'Tình trạng', 'Ghi chú'],
+  // Suppliers: không khai cột ghi chú, đánh giá, hồ sơ. Tab giá mua (Gia_theo_NCC) app không đọc.
+  ncc: ['Ma_NCC', 'Ten_cong_ty', 'Loai_NCC', 'Mat_hang_dich_vu', 'Nguoi_lien_he', 'Dien_thoai', 'Email', 'Dia_chi', 'Dieu_kien_thanh_toan', 'Trang_thai', 'Duyet', 'Nguoi_them', 'Nguoi_duyet', 'Ngay_duyet', 'Ly_do_tra'],
+  // Số tài khoản không đi qua locDong(): taiChi() chỉ gửi 4 số cuối, số đầy đủ lấy bằng xemTaiKhoan().
+  taiKhoan: ['Ma_TK', 'Ma_NCC', 'Ngan_hang', 'So_tai_khoan', 'Chu_tai_khoan', 'Chi_nhanh', 'SWIFT', 'Trang_thai', 'Nguoi_nhap', 'Ngay_nhap', 'Nguoi_duyet', 'Ngay_duyet', 'Ly_do'],
+  deNghi: ['Số', 'Ngày lập', 'Người lập', 'Loại chi', 'Mã NCC', 'Người nhận', 'Nội dung', 'Số tiền', 'Tiền tệ', 'Hạn trả', 'Cách trả', 'Trạng thái', 'Người duyệt', 'Ngày duyệt', 'Ý kiến CEO', 'Mã chi cố định', 'Kỳ', 'Ngày hủy', 'Người hủy', 'Lý do hủy', 'Ngày sửa', 'Người sửa'],
+  deNghiDon: ['Số đề nghị', 'Số đơn', 'Số tiền'],
+  chiTien: ['Số phiếu', 'Ngày trả', 'Số đề nghị', 'Số tiền trả', 'Phí ngân hàng (VND)', 'Tiền tệ', 'Tỷ giá', 'Thành tiền VND', 'Cách trả', 'Trả từ', 'Mã TK nhận', 'Số chứng từ', 'Ghi chú', 'Ngày hủy', 'Người hủy', 'Lý do hủy', 'Ngày tạo', 'Người tạo'],
+  coDinh: ['Mã', 'Tên khoản', 'Loại chi', 'Mã NCC', 'Người nhận', 'Cách trả', 'Số tiền', 'Tiền tệ', 'Ngày trả', 'Từ kỳ', 'Đến kỳ', 'Trạng thái', 'Người duyệt', 'Ngày duyệt', 'Người sửa'],
+  // Mã file Drive không gửi về app: taiChi() chọn từng cột.
+  chungTu: ['Mã CT', 'Nhóm', 'Loại', 'Số đề nghị', 'Số phiếu', 'Mã NCC', 'Tên file', 'Mã file', 'Người tải', 'Ngày tải', 'Ngày hủy', 'Người hủy', 'Lý do hủy']
 };
 var COT_THEO_VAI_TRO = {
   SANXUAT: {
@@ -93,7 +110,9 @@ function doPost(e) {
     return traLoi({ ok: false, ma: err.ma || 'LOI_MAY_CHU', trung: err.trung, loi: err.ma ? err.message : 'Máy chủ gặp lỗi. Dữ liệu vừa nhập có thể chưa được lưu, hãy tải lại rồi kiểm tra.' });
   }
 }
-var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe, dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
+var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
+  luuNCC: luuNCC, duyetNCC: duyetNCC, xemTaiKhoan: xemTaiKhoan, luuDeNghi: luuDeNghi, duyetChi: duyetChi, huyDeNghi: huyDeNghi, ghiChi: ghiChi, huyChi: huyChi, luuCoDinh: luuCoDinh, doiCoDinh: doiCoDinh, lapKyCoDinh: lapKyCoDinh, taiChungTu: taiChungTu, xemChungTu: xemChungTu, huyChungTu: huyChungTu,
+  dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
 
 function traLoi(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function loi(ma, thongBao) { var e = new Error(thongBao); e.ma = ma; return e; }
@@ -141,8 +160,10 @@ function bam(s) { return Utilities.base64Encode(Utilities.computeDigest(Utilitie
 function can(nguoi, ds) { if (ds.indexOf(nguoi.vaiTro) < 0) throw loi('KHONG_CO_QUYEN', 'Vai trò ' + VAI_TRO[nguoi.vaiTro] + ' không được làm việc này.'); }
 
 /* ---------- Đọc và ghi Sheet ---------- */
+var DA_MO = {}; // mỗi lần gọi chỉ mở một file một lần
+function moFile(ten) { var id = thuocTinh(BANG[ten].file); return DA_MO[id] = DA_MO[id] || SpreadsheetApp.openById(id); }
 function moBang(ten) {
-  var b = BANG[ten], f = SpreadsheetApp.openById(thuocTinh(b.file)), s = f.getSheetByName(b.tab);
+  var b = BANG[ten], f = moFile(ten), s = f.getSheetByName(b.tab);
   if (!s) throw loi('THIEU_BANG', 'Không tìm thấy tab "' + b.tab + '".');
   return { s: s };
 }
@@ -189,6 +210,7 @@ function cuaMinh(ds, ma) { return typeof ma === 'string' && Object.prototype.has
 // Chạy trước mọi việc của Sales. Việc mới thêm sau này mặc định coi "ma" là số đơn và bị kiểm tra.
 function chanKhachNguoiKhac(nguoi, viec, d) {
   if (['taiDuLieu', 'dangXuat', 'luuSanPham'].indexOf(viec) >= 0) return;
+  if (['luuNCC', 'luuDeNghi', 'huyDeNghi', 'taiChungTu', 'xemChungTu', 'huyChungTu'].indexOf(viec) >= 0) return; // không dùng "ma"; từng hàm tự kiểm tra người lập và đơn của Sales
   var ds = khachCua(nguoi);
   if (viec === 'luuKhach' || viec === 'luuKhachDong') { if (d.ma && !cuaMinh(ds, d.ma)) throw loi('KHONG_THAY', 'Không tìm thấy khách này trong danh sách của bạn.'); return; }
   if (d.ma) { var o = docBang('don').dong.filter(function (x) { return x['Số'] === d.ma; })[0]; if (!o || !cuaMinh(ds, o['Mã KH'])) throw loi('KHONG_THAY', 'Không tìm thấy đơn này trong danh sách của bạn.'); }
@@ -244,6 +266,7 @@ function taiDuLieu(nguoi) {
   var phieu = docBang('thuTien').dong, theo = {}; if (nguoi.vaiTro === 'SALES') phieu = phieu.filter(function (p) { return cuaMinh(donToi, p['Số đơn']); }); phieu.forEach(function (p) { (theo[p['Số đơn']] = theo[p['Số đơn']] || []).push(p); });
   kq.thuTien = cotDuocXem(nguoi, 'thuTien').length ? phieu.map(function (o) { return locDong(nguoi, 'thuTien', o); }) : [];
   kq.thu = {}; don.forEach(function (o) { if (o['Trạng thái'] !== 'Báo giá' && !o['Ngày hủy']) kq.thu[o['Số']] = locThu(nguoi, tinhThu(o, theo[o['Số']] || [])); });
+  var c = taiChi(nguoi); Object.keys(c).forEach(function (t) { kq[t] = c[t]; });
   return kq;
 }
 
@@ -707,6 +730,309 @@ function themKeHoach(b, don) {
 function boKeHoach(b, ma) { b.dong.filter(function (r) { return r['Số đơn'] === ma; }).map(function (r) { return r._hang; }).sort(function (x, y) { return y - x; }).forEach(function (h) { b.s.deleteRow(h); }); }
 function suaKeHoach(b, ma, cot, v) { b.dong.forEach(function (r) { if (r['Số đơn'] === ma) { var g = {}; g[cot] = v; ghiO(b, r._hang, g); } }); }
 
+/* ---------- Tiền chi: các tab De-nghi-chi, De-nghi-chi-don, Chi-tien, Chi-co-dinh của file Giao dịch ----------
+   Ai cũng lập được đề nghị; chỉ CEO duyệt; Kế toán chuyển tiền ở ngân hàng rồi ghi đã trả. App không chuyển tiền.
+   Sales và Sản xuất chỉ thấy khoản mình lập. Các việc ở đây không dùng khóa "ma" cho số đề nghị, vì chanKhachNguoiKhac() coi "ma" là số đơn. */
+var LOAI_CHI = ['Nguyên liệu', 'Gia công', 'Vận chuyển và xuất hàng', 'Hàng mẫu', 'Dịch vụ', 'Máy móc và sửa chữa', 'Xưởng và điện nước', 'Lương', 'Thuế và bảo hiểm', 'Tạm ứng', 'Khác'];
+var CHI_CAN_DON = LOAI_CHI.slice(0, 3); // phải chọn đơn hàng hoặc ghi rõ là khoản chung
+var CHI_KIN = ['Lương', 'Thuế và bảo hiểm']; // chỉ CEO và Kế toán lập và thấy, không cần người nhận
+var CACH_TRA = ['Chuyển khoản', 'Tiền mặt', 'Theo bảng kê']; // "Theo bảng kê" chỉ dùng cho CHI_KIN
+var LOAI_NCC = ['Gia công', 'Nguyên liệu, vật tư', 'Dịch vụ', 'Khác', 'Nhân viên'];
+var NGAN_HANG = ['ACB', 'Agribank', 'BIDV', 'Eximbank', 'HDBank', 'LPBank', 'MB', 'MSB', 'OCB', 'Sacombank', 'SeABank', 'SHB', 'Techcombank', 'TPBank', 'VIB', 'Vietcombank', 'VietinBank', 'VPBank'];
+var LOAI_CT = { chi: ['Hóa đơn', 'Báo giá', 'Hợp đồng', 'Biên bản', 'Ảnh hàng', 'Khác'], tra: ['Ủy nhiệm chi'], ncc: ['Hợp đồng', 'Thông tin tài khoản', 'Khác'] };
+
+function xemHetChi(nguoi) { return nguoi.vaiTro === 'CEO' || nguoi.vaiTro === 'KETOAN'; }
+function cau(v, max) { return String(v == null ? '' : v).trim().slice(0, max || 200); }
+function canLyDo(v, viec) { var t = cau(v, 1000); if (t.length < 3) throw loi('DU_LIEU', 'Cần ghi lý do ' + viec + '.'); return t; }
+function trongDS(v, ds, ten) { if (typeof v !== 'string' || ds.indexOf(v) < 0) throw loi('DU_LIEU', 'Cần chọn ' + ten + '.'); return v; }
+function motDong(b, cot, ma, ten, v, tenBang) {
+  var x = b.dong.filter(function (r) { return r[cot] === ma; })[0]; if (!x) throw loi('KHONG_THAY', 'Không tìm thấy ' + ten + '.');
+  if (v !== undefined && phienBanDong(tenBang, x) !== v) throw loi('DA_DOI', 'Mục này vừa được người khác sửa. Hãy tải lại để xem bản mới.');
+  return x;
+}
+function sua(b, x, g) { ghiO(b, x._hang, g); Object.keys(g).forEach(function (c) { x[c] = typeof g[c] === 'string' && g[c][0] === "'" ? g[c].slice(1) : g[c]; }); }
+
+/* ----- Nhà cung cấp và tài khoản nhận tiền: file Suppliers. App không đọc giá mua, ghi chú, đánh giá. ----- */
+function nccDuyet(x) { return x.Duyet === 'Đã duyệt' && x.Trang_thai !== 'Ngừng'; }
+function laToiNCC(nguoi, x) { return x.Loai_NCC === 'Nhân viên' && String(x.Email).trim().toLowerCase() === nguoi.phuTrach; }
+function thayNCC(nguoi, x) {
+  if (xemHetChi(nguoi) || laToiNCC(nguoi, x)) return true;
+  return nguoi.vaiTro === 'SANXUAT' ? x.Loai_NCC !== 'Nhân viên' : x.Loai_NCC === 'Dịch vụ' && nccDuyet(x);
+}
+function tkCua(ds, ma, tt) { return ds.filter(function (t) { return t.Ma_NCC === ma && t.Trang_thai === tt; })[0]; }
+function cheTK(s) { return '•••• ' + String(s).slice(-4); }
+function timNCC(nguoi, b, ma, v) { var x = motDong(b, 'Ma_NCC', ma, 'người nhận này', v, 'ncc'); if (!thayNCC(nguoi, x)) throw loi('KHONG_THAY', 'Không tìm thấy người nhận này.'); return x; }
+function docTK(d) {
+  var t = d || {}, stk = String(t.soTK == null ? '' : t.soTK).replace(/[\s.-]/g, '').toUpperCase(), g = { Ngan_hang: cau(t.nganHang, 100), So_tai_khoan: stk, Chu_tai_khoan: cau(t.chuTK, 200).toUpperCase(), Chi_nhanh: cau(t.chiNhanh, 200), SWIFT: cau(t.swift, 20).toUpperCase() };
+  if (!g.Ngan_hang && !stk && !g.Chu_tai_khoan) return null;
+  if (!g.Ngan_hang || !g.Chu_tai_khoan) throw loi('DU_LIEU', 'Cần nhập đủ ngân hàng, số tài khoản và chủ tài khoản.');
+  if (!/^[0-9A-Z]{6,34}$/.test(stk)) throw loi('DU_LIEU', 'Số tài khoản không đúng. Chỉ gồm chữ số hoặc chữ cái, ít nhất 6 ký tự.');
+  return g;
+}
+/* Tài khoản mới luôn là một dòng mới. CEO nhập thì dùng ngay; người khác nhập thì chờ CEO duyệt, trong lúc đó tài khoản cũ vẫn dùng. */
+function themTK(nguoi, b, ma, g) {
+  var dang = tkCua(b.dong, ma, 'Đang dùng'), giong = function (t) { return t && ['Ngan_hang', 'So_tai_khoan', 'Chu_tai_khoan', 'Chi_nhanh', 'SWIFT'].every(function (c) { return String(t[c]) === g[c]; }); };
+  if (giong(dang)) return;
+  b.dong.forEach(function (t) { if (t.Ma_NCC === ma && t.Trang_thai === 'Chờ duyệt') sua(b, t, { Trang_thai: 'Trả lại', Ly_do: 'Đã thay bằng tài khoản nhập sau' }); });
+  var ceo = nguoi.vaiTro === 'CEO', o = { Ma_TK: maTiep(b.dong, 'Ma_TK', 'TK-', 4), Ma_NCC: ma, Trang_thai: ceo ? 'Đang dùng' : 'Chờ duyệt', Nguoi_nhap: chu(nguoi.phuTrach), Ngay_nhap: homNay() };
+  Object.keys(g).forEach(function (c) { o[c] = chu(g[c]); });
+  if (ceo) { o.Nguoi_duyet = chu(nguoi.email); o.Ngay_duyet = homNay(); if (dang) sua(b, dang, { Trang_thai: 'Ngừng dùng' }); }
+  themDong(b, o); ghiNhatKy(nguoi, 'Nhập tài khoản nhận tiền', ma, dang ? cheTK(dang.So_tai_khoan) : '', o.Ma_TK + ' ' + g.Ngan_hang + ' ' + cheTK(g.So_tai_khoan));
+}
+function luuNCC(nguoi, d) {
+  var q = d.giaTri || {}, ceo = nguoi.vaiTro === 'CEO', g = {}, tk = docTK(d.tk);
+  ['Mat_hang_dich_vu', 'Nguoi_lien_he', 'Dien_thoai', 'Email', 'Dia_chi', 'Dieu_kien_thanh_toan'].forEach(function (c) { if (q[c] !== undefined) g[c] = cau(q[c], 500); });
+  if (d.ncc) return khoa(function () {
+    var b = docBang('ncc'), x = timNCC(nguoi, b, d.ncc, String(d.v)), nv = x.Loai_NCC === 'Nhân viên', ten = cau(q.Ten_cong_ty), moi = {};
+    if (nguoi.vaiTro === 'SALES' && !nv) throw loi('KHONG_CO_QUYEN', 'Sales không sửa được nhà cung cấp.');
+    if (nv) { if (!ceo && !laToiNCC(nguoi, x)) throw loi('KHONG_CO_QUYEN', 'Chỉ CEO hoặc chính người đó sửa được mục này.'); delete g.Email; }
+    if (!nv && (ceo || x.Duyet !== 'Đã duyệt')) { if (ten.length < 2) throw loi('DU_LIEU', 'Cần nhập tên nhà cung cấp.'); trungNCC(b, ten, d.ncc); moi.Ten_cong_ty = ten; moi.Loai_NCC = trongDS(q.Loai_NCC, LOAI_NCC.slice(0, 4), 'loại nhà cung cấp'); }
+    else if (ten && ten !== x.Ten_cong_ty) throw loi('DU_LIEU', 'Tên đã được CEO duyệt nên chỉ CEO đổi được.');
+    if (ceo && q.Trang_thai !== undefined) moi.Trang_thai = trongDS(q.Trang_thai, ['Đang dùng', 'Ngừng'], 'trạng thái');
+    if (x.Duyet !== 'Đã duyệt') { moi.Duyet = ceo ? 'Đã duyệt' : 'Chờ duyệt'; moi.Ly_do_tra = ''; if (ceo) { moi.Nguoi_duyet = nguoi.email; moi.Ngay_duyet = homNay(); } }
+    var truoc = JSON.stringify(Object.keys(moi).map(function (c) { return x[c]; })), viet = {}; Object.keys(g).forEach(function (c) { viet[c] = chu(g[c]); }); Object.keys(moi).forEach(function (c) { viet[c] = c === 'Ngay_duyet' ? moi[c] : chu(moi[c]); });
+    sua(b, x, viet); ghiNhatKy(nguoi, 'Sửa nhà cung cấp', d.ncc, truoc, JSON.stringify(moi)); if (tk) themTK(nguoi, docBang('taiKhoan'), d.ncc, tk);
+    return { ncc: d.ncc, goi: taiChi(nguoi) };
+  });
+  var loaiN = q.Loai_NCC === 'Nhân viên' ? 'Nhân viên' : trongDS(q.Loai_NCC, LOAI_NCC, 'loại nhà cung cấp'), ten = loaiN === 'Nhân viên' ? nguoi.ten : cau(q.Ten_cong_ty);
+  if (loaiN !== 'Nhân viên') can(nguoi, ['CEO', 'KETOAN', 'SANXUAT']); else g.Email = nguoi.phuTrach; // mỗi người chỉ khai cho chính mình
+  if (ten.length < 2) throw loi('DU_LIEU', 'Cần nhập tên nhà cung cấp.');
+  return khoa(function () {
+    var b = docBang('ncc'), o = {}; if (loaiN !== 'Nhân viên') trungNCC(b, ten); else if (b.dong.some(function (x) { return laToiNCC(nguoi, x); })) throw loi('TRUNG', 'Bạn đã có trong danh sách người nhận. Hãy sửa mục cũ.');
+    Object.keys(g).forEach(function (c) { o[c] = chu(g[c]); }); o.Ma_NCC = maTiep(b.dong, 'Ma_NCC', 'NCC-', 4); o.Ten_cong_ty = chu(ten); o.Loai_NCC = loaiN; o.Trang_thai = 'Đang dùng'; o.Duyet = ceo ? 'Đã duyệt' : 'Chờ duyệt'; o.Nguoi_them = chu(nguoi.phuTrach);
+    if (ceo) { o.Nguoi_duyet = chu(nguoi.email); o.Ngay_duyet = homNay(); }
+    themDong(b, o); ghiNhatKy(nguoi, 'Thêm nhà cung cấp', o.Ma_NCC, '', JSON.stringify([ten, loaiN, o.Duyet])); if (tk) themTK(nguoi, docBang('taiKhoan'), o.Ma_NCC, tk);
+    return { ncc: o.Ma_NCC, goi: taiChi(nguoi) };
+  });
+}
+function trungNCC(b, ten, tru) { var y = b.dong.filter(function (x) { return x.Ma_NCC !== tru && x.Loai_NCC !== 'Nhân viên' && chuan(x.Ten_cong_ty) === chuan(ten); })[0]; if (y) { throw loi('TRUNG', 'Tên này đã có trong danh sách, mã ' + y.Ma_NCC + (nccDuyet(y) ? '.' : ', chưa được CEO duyệt hoặc đã ngừng.')); } }
+/* CEO duyệt một lần cả tên và tài khoản đang chờ. d.tk là tài khoản CEO đang nhìn thấy: khác với tài khoản đang chờ thì dừng lại. */
+function duyetNCC(nguoi, d) {
+  can(nguoi, ['CEO']); var ok = d.dongY === true, lyDo = ok ? '' : canLyDo(d.lyDo, 'trả lại');
+  return khoa(function () {
+    var b = docBang('ncc'), x = motDong(b, 'Ma_NCC', d.ncc, 'nhà cung cấp này', String(d.v), 'ncc'), bt = docBang('taiKhoan'), cho = tkCua(bt.dong, d.ncc, 'Chờ duyệt'), dang = tkCua(bt.dong, d.ncc, 'Đang dùng');
+    if ((cho ? cho.Ma_TK : '') !== String(d.tk || '')) throw loi('DA_DOI', 'Tài khoản của bên này vừa thay đổi. Hãy tải lại để xem số mới trước khi duyệt.');
+    if (x.Duyet === 'Đã duyệt' && !cho) throw loi('DU_LIEU', 'Không còn gì chờ duyệt.');
+    if (x.Duyet !== 'Đã duyệt') sua(b, x, { Duyet: ok ? 'Đã duyệt' : 'Trả lại', Nguoi_duyet: chu(nguoi.email), Ngay_duyet: homNay(), Ly_do_tra: chu(lyDo) });
+    if (cho) { if (ok && dang) sua(bt, dang, { Trang_thai: 'Ngừng dùng' }); sua(bt, cho, { Trang_thai: ok ? 'Đang dùng' : 'Trả lại', Nguoi_duyet: chu(nguoi.email), Ngay_duyet: homNay(), Ly_do: chu(lyDo) }); }
+    ghiNhatKy(nguoi, ok ? 'Duyệt nhà cung cấp' : 'Trả lại nhà cung cấp', d.ncc, cho && dang ? cheTK(dang.So_tai_khoan) : '', (cho ? cho.Ma_TK + ' ' + cheTK(cho.So_tai_khoan) + ' ' : '') + lyDo);
+    return { ncc: d.ncc, goi: taiChi(nguoi) };
+  });
+}
+/* Số tài khoản đầy đủ chỉ đi qua đây, mỗi lần xem ghi nhật ký. Kế toán chỉ xem được khi có khoản chuyển khoản đã duyệt và chưa trả xong. */
+function xemTaiKhoan(nguoi, d) {
+  can(nguoi, ['CEO', 'KETOAN']);
+  return khoa(function () {
+    var ma = d.ncc, ds;
+    if (nguoi.vaiTro !== 'CEO' || d.so) { var x = motDong(docBang('deNghi'), 'Số', d.so, 'đề nghị chi này'); if (nguoi.vaiTro !== 'CEO' && (x['Trạng thái'] !== 'Đã duyệt' || x['Cách trả'] !== CACH_TRA[0] || !(chiCua(x).con > 0))) throw loi('KHONG_CO_QUYEN', 'Chỉ xem số tài khoản khi khoản chi đã duyệt và chưa trả xong.'); ma = x['Mã NCC']; }
+    ds = docBang('taiKhoan').dong.filter(function (t) { return t.Ma_NCC === ma && (t.Trang_thai === 'Đang dùng' || (nguoi.vaiTro === 'CEO' && t.Trang_thai === 'Chờ duyệt')); });
+    ghiNhatKy(nguoi, 'Xem số tài khoản', d.so || ma, '', ds.map(function (t) { return t.Ma_TK + ' ' + cheTK(t.So_tai_khoan); }).join(', '));
+    return { ds: ds.map(function (t) { return { ma: t.Ma_TK, trangThai: t.Trang_thai, nganHang: t.Ngan_hang, soTK: String(t.So_tai_khoan), chuTK: t.Chu_tai_khoan, chiNhanh: t.Chi_nhanh, swift: t.SWIFT }; }) };
+  });
+}
+
+/* ----- Đề nghị chi ----- */
+function tinhChi(x, phieu) {
+  var da = 0, tt = x['Tiền tệ']; phieu.forEach(function (p) { if (!p['Ngày hủy']) da += Number(p['Số tiền trả']) || 0; }); da = tronTien(da, tt);
+  return { da: da, con: tronTien((Number(x['Số tiền']) || 0) - da, tt), v: bam(JSON.stringify(phieu.map(function (p) { return [p['Số phiếu'], p['Ngày hủy']]; }))).slice(0, 12) };
+}
+function chiCua(x, ds) { return tinhChi(x, (ds || docBang('chiTien').dong).filter(function (p) { return p['Số đề nghị'] === x['Số']; })); }
+function cuaToiChi(nguoi, x) { return String(x['Người lập']).toLowerCase() === nguoi.phuTrach; }
+function timChi(nguoi, b, ma, v) { var x = motDong(b, 'Số', ma, 'đề nghị chi này', v, 'deNghi'); if (!xemHetChi(nguoi) && !cuaToiChi(nguoi, x)) throw loi('KHONG_THAY', 'Không tìm thấy đề nghị chi này.'); return x; }
+function docTien(v, tt) { trongDS(tt, TIEN_TE, 'loại tiền'); var n = tronTien(so(v, 'Số tiền', 0), tt); if (!(n > 0)) throw loi('DU_LIEU', 'Số tiền phải lớn hơn 0.'); return n; }
+/* Người nhận, loại chi, cách trả: dùng chung cho đề nghị và chi cố định. */
+function docNguoiNhan(nguoi, q, g) {
+  g['Loại chi'] = trongDS(q['Loại chi'], LOAI_CHI, 'loại chi'); var kin = CHI_KIN.indexOf(g['Loại chi']) >= 0; if (kin) can(nguoi, ['CEO', 'KETOAN']);
+  g['Cách trả'] = trongDS(q['Cách trả'], kin ? CACH_TRA : CACH_TRA.slice(0, 2), 'cách trả'); g['Mã NCC'] = ''; g['Người nhận'] = '';
+  if (!q['Mã NCC'] && kin && g['Cách trả'] === CACH_TRA[2]) return;
+  if (!q['Mã NCC']) throw loi('DU_LIEU', 'Cần chọn người nhận tiền.');
+  var x = timNCC(nguoi, docBang('ncc'), q['Mã NCC']); if (!nccDuyet(x)) throw loi('CHUA_DUYET', x.Ten_cong_ty + ' chưa được CEO duyệt hoặc đã ngừng, nên chưa lập khoản chi được.');
+  g['Mã NCC'] = x.Ma_NCC; g['Người nhận'] = x.Ten_cong_ty;
+}
+function luuDeNghi(nguoi, d) {
+  can(nguoi, Object.keys(VAI_TRO)); var q = d.giaTri || {}, g = {}, tt = q['Tiền tệ'] || 'VND', ceo = nguoi.vaiTro === 'CEO';
+  g['Số tiền'] = docTien(q['Số tiền'], tt); g['Tiền tệ'] = tt; g['Nội dung'] = cau(q['Nội dung'], 1000); if (g['Nội dung'].length < 3) throw loi('DU_LIEU', 'Cần ghi nội dung chi.');
+  g['Hạn trả'] = kiemNgay(String(q['Hạn trả'] || ''), 'Hạn trả');
+  var don = Array.isArray(d.don) ? d.don.slice(0, 50) : [], tong = 0, co = {};
+  don = don.map(function (l) { var ma = String(l && l.so || ''), n = don.length === 1 ? g['Số tiền'] : docTien(l && l.tien, tt); if (co['#' + ma]) throw loi('DU_LIEU', 'Đơn ' + ma + ' bị chọn hai lần.'); co['#' + ma] = 1; tong += n; return { so: ma, tien: n }; });
+  if (don.length && tronTien(tong - g['Số tiền'], tt) !== 0) throw loi('DU_LIEU', 'Tổng tiền chia cho các đơn chưa bằng số tiền đề nghị.');
+  if (!don.length && CHI_CAN_DON.indexOf(q['Loại chi']) >= 0 && d.chung !== true) throw loi('DU_LIEU', 'Cần chọn đơn hàng, hoặc chọn "Chung cả xưởng".');
+  return khoa(function () {
+    var b = docBang('deNghi'), cu = d.so ? timChi(nguoi, b, d.so, String(d.v)) : null, nay = homNay(); docNguoiNhan(nguoi, q, g);
+    if (cu) {
+      if (!ceo && !cuaToiChi(nguoi, cu)) throw loi('KHONG_CO_QUYEN', 'Chỉ người lập hoặc CEO sửa được đề nghị này.');
+      if (cu['Trạng thái'] === 'Đã hủy') throw loi('DA_HUY', 'Đề nghị này đã hủy.');
+      if (chiCua(cu).da > 0) throw loi('DA_TRA', 'Khoản này đã trả tiền nên không sửa được. Cần chi thêm thì lập đề nghị mới.');
+      if (cu['Mã chi cố định']) throw loi('DU_LIEU', 'Khoản này lập từ chi cố định. Hãy hủy rồi lập lại kỳ này.');
+    }
+    if (don.length) {
+      var ds = docBang('don').dong, cuaToi = nguoi.vaiTro === 'SALES' ? khachCua(nguoi) : null;
+      don.forEach(function (l) { var x = ds.filter(function (o) { return o['Số'] === l.so; })[0]; if (!x || (cuaToi && !cuaMinh(cuaToi, x['Mã KH']))) throw loi('KHONG_THAY', 'Không tìm thấy đơn ' + l.so + ' trong danh sách của bạn.'); if (x['Ngày hủy']) throw loi('DA_HUY', 'Đơn ' + l.so + ' đã hủy.'); });
+    }
+    if (g['Mã NCC'] && d.nhanTrung !== true) {
+      var tr = b.dong.filter(function (x) { return x !== cu && x['Trạng thái'] !== 'Đã hủy' && x['Mã NCC'] === g['Mã NCC'] && Number(x['Số tiền']) === g['Số tiền'] && x['Tiền tệ'] === tt && Math.abs(Date.parse(nay) - Date.parse(x['Ngày lập'])) <= 30 * 864e5; })[0];
+      if (tr) throw loi('CO_THE_TRUNG', 'Trong 30 ngày qua đã có đề nghị cùng người nhận và cùng số tiền' + (xemHetChi(nguoi) || cuaToiChi(nguoi, tr) ? ', số ' + tr['Số'] : '') + '.');
+    }
+    g['Trạng thái'] = ceo ? 'Đã duyệt' : 'Chờ duyệt'; g['Người duyệt'] = ceo ? nguoi.email : ''; g['Ngày duyệt'] = ceo ? nay : ''; g['Ngày sửa'] = nay; g['Người sửa'] = nguoi.email; if (cu) g['Ý kiến CEO'] = '';
+    var viet = {}; Object.keys(g).forEach(function (c) { viet[c] = ['Số tiền', 'Hạn trả', 'Ngày duyệt', 'Ngày sửa'].indexOf(c) >= 0 ? g[c] : chu(g[c]); });
+    var ma, truoc = ''; if (cu) { ma = cu['Số']; truoc = JSON.stringify([cu['Mã NCC'], cu['Số tiền'], cu['Tiền tệ'], cu['Trạng thái']]); sua(b, cu, viet); }
+    else { ma = viet['Số'] = maTiep(b.dong, 'Số', 'DC-' + nay.slice(0, 4) + '-', 4); viet['Ngày lập'] = nay; viet['Người lập'] = chu(nguoi.phuTrach); themDong(b, viet); }
+    var bd = docBang('deNghiDon'); bd.dong.filter(function (r) { return r['Số đề nghị'] === ma; }).reverse().forEach(function (r) { bd.s.deleteRow(r._hang); }); if (don.length) { bd = docBang('deNghiDon'); don.forEach(function (l) { themDong(bd, { 'Số đề nghị': ma, 'Số đơn': l.so, 'Số tiền': l.tien }); }); }
+    ghiNhatKy(nguoi, cu ? 'Sửa đề nghị chi' : 'Lập đề nghị chi', ma, truoc, JSON.stringify([g['Loại chi'], g['Mã NCC'], g['Số tiền'], tt, g['Hạn trả'], don.map(function (l) { return l.so + ':' + l.tien; }).join(' ')]));
+    return { so: ma, goi: taiChi(nguoi) };
+  });
+}
+function duyetChi(nguoi, d) {
+  can(nguoi, ['CEO']); var ok = d.dongY === true, yKien = ok ? cau(d.lyDo, 1000) : canLyDo(d.lyDo, 'trả lại');
+  return khoa(function () {
+    var b = docBang('deNghi'), x = timChi(nguoi, b, d.so, String(d.v)); if (x['Trạng thái'] !== 'Chờ duyệt') throw loi('DU_LIEU', 'Đề nghị này không ở trạng thái chờ duyệt.');
+    sua(b, x, { 'Trạng thái': ok ? 'Đã duyệt' : 'Trả lại', 'Người duyệt': chu(nguoi.email), 'Ngày duyệt': homNay(), 'Ý kiến CEO': chu(yKien) }); ghiNhatKy(nguoi, ok ? 'Duyệt chi' : 'Trả lại đề nghị chi', d.so, '', JSON.stringify([x['Số tiền'], x['Tiền tệ'], yKien]));
+    return { so: d.so, goi: taiChi(nguoi) };
+  });
+}
+function huyDeNghi(nguoi, d) {
+  can(nguoi, Object.keys(VAI_TRO)); var lyDo = canLyDo(d.lyDo, 'hủy đề nghị');
+  return khoa(function () {
+    var b = docBang('deNghi'), x = timChi(nguoi, b, d.so, String(d.v)); if (x['Trạng thái'] === 'Đã hủy') throw loi('DA_HUY', 'Đề nghị này đã hủy.');
+    if (nguoi.vaiTro !== 'CEO' && (!cuaToiChi(nguoi, x) || x['Trạng thái'] === 'Đã duyệt')) throw loi('KHONG_CO_QUYEN', 'Khoản đã duyệt thì chỉ CEO hủy được.');
+    if (chiCua(x).da > 0) throw loi('DA_TRA', 'Khoản này đã trả tiền nên không hủy được. Ghi nhầm thì hủy phiếu chi trước.');
+    sua(b, x, { 'Trạng thái': 'Đã hủy', 'Ngày hủy': homNay(), 'Người hủy': chu(nguoi.email), 'Lý do hủy': chu(lyDo) }); ghiNhatKy(nguoi, 'Hủy đề nghị chi', d.so, '', lyDo);
+    return { so: d.so, goi: taiChi(nguoi) };
+  });
+}
+function ghiChi(nguoi, d) {
+  can(nguoi, ['CEO', 'KETOAN']); var ngay = kiemNgay(String(d.ngay || ''), 'Ngày trả tiền'); if (ngay > homNay()) throw loi('DU_LIEU', 'Ngày trả tiền không được sau hôm nay.');
+  return khoa(function () {
+    var x = timChi(nguoi, docBang('deNghi'), d.so), b = docBang('chiTien'), t = chiCua(x, b.dong), tt = x['Tiền tệ'], nay = homNay(), tk = null; if (x['Trạng thái'] !== 'Đã duyệt') throw loi('CHUA_DUYET', 'Khoản này chưa được CEO duyệt nên chưa ghi trả tiền được.');
+    if (t.v !== d.v) throw loi('DA_DOI', 'Vừa có người ghi trả tiền cho khoản này. Hãy tải lại để xem, tránh trả trùng.');
+    var n = docTien(d.soTien, tt), phi = d.phi === '' || d.phi == null ? 0 : tronTien(so(d.phi, 'Phí ngân hàng', 0), 'VND'), tg = tt === 'VND' ? 1 : so(d.tyGia, 'Tỷ giá', 0); if (!(tg > 0)) throw loi('DU_LIEU', 'Cần nhập tỷ giá ngân hàng.');
+    if (tronTien(n - t.con, tt) > 0) throw loi('TRA_VUOT', 'Khoản này chỉ còn phải trả ' + t.con + ' ' + tt + '. Cần chi thêm thì lập đề nghị mới.');
+    if (x['Cách trả'] === CACH_TRA[0]) { tk = tkCua(docBang('taiKhoan').dong, x['Mã NCC'], 'Đang dùng'); if (!tk) throw loi('CHUA_CO_TK', 'Người nhận chưa có tài khoản được CEO duyệt nên chưa ghi chuyển khoản được.'); if (tk.Ma_TK !== d.tk) throw loi('DA_DOI', 'Tài khoản người nhận vừa thay đổi. Hãy tải lại và kiểm tra số tài khoản trước khi chuyển tiền.'); }
+    var p = { 'Số phiếu': maTiep(b.dong, 'Số phiếu', 'PC-' + nay.slice(0, 4) + '-', 4), 'Ngày trả': ngay, 'Số đề nghị': d.so, 'Số tiền trả': n, 'Phí ngân hàng (VND)': phi, 'Tiền tệ': tt, 'Tỷ giá': tg, 'Thành tiền VND': Math.round(n * tg), 'Cách trả': x['Cách trả'], 'Trả từ': chu(cau(d.traTu, 100)), 'Mã TK nhận': tk ? tk.Ma_TK : '', 'Số chứng từ': chu(cau(d.chungTu)), 'Ghi chú': chu(cau(d.ghiChu, 1000)), 'Ngày tạo': nay, 'Người tạo': chu(nguoi.email) };
+    themDong(b, p); ghiNhatKy(nguoi, 'Ghi đã trả tiền', d.so, '', JSON.stringify([p['Số phiếu'], ngay, n, tt, tg, p['Mã TK nhận']]));
+    return { so: d.so, phieu: p['Số phiếu'], goi: taiChi(nguoi) };
+  });
+}
+function huyChi(nguoi, d) {
+  can(nguoi, ['CEO', 'KETOAN']); var lyDo = canLyDo(d.lyDo, 'hủy phiếu chi');
+  return khoa(function () {
+    var b = docBang('chiTien'), p = motDong(b, 'Số phiếu', d.phieu, 'phiếu chi này', String(d.v), 'chiTien'); if (p['Ngày hủy']) throw loi('DA_HUY', 'Phiếu chi này đã hủy.');
+    sua(b, p, { 'Ngày hủy': homNay(), 'Người hủy': chu(nguoi.email), 'Lý do hủy': chu(lyDo) }); ghiNhatKy(nguoi, 'Hủy phiếu chi', p['Số đề nghị'], JSON.stringify([d.phieu, p['Số tiền trả'], p['Tiền tệ']]), lyDo);
+    return { so: p['Số đề nghị'], goi: taiChi(nguoi) };
+  });
+}
+
+/* ----- Chi cố định hằng tháng: CEO duyệt mức chi một lần. Mỗi khoản mỗi tháng chỉ lập được một đề nghị. ----- */
+function kiemKy(v, ten) { v = String(v || ''); if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(v)) throw loi('DU_LIEU', ten + ' không đúng.'); return v; }
+function luuCoDinh(nguoi, d) {
+  can(nguoi, ['CEO', 'KETOAN']); var q = d.giaTri || {}, ceo = nguoi.vaiTro === 'CEO', g = { 'Tên khoản': cau(q['Tên khoản']) }, tt = q['Tiền tệ'] || 'VND'; if (g['Tên khoản'].length < 2) throw loi('DU_LIEU', 'Cần nhập tên khoản chi.');
+  g['Số tiền'] = docTien(q['Số tiền'], tt); g['Tiền tệ'] = tt; g['Ngày trả'] = so(q['Ngày trả'], 'Ngày trả trong tháng', 1); if (g['Ngày trả'] % 1 || g['Ngày trả'] > 31) throw loi('DU_LIEU', 'Ngày trả trong tháng phải từ 1 đến 31.');
+  g['Từ kỳ'] = kiemKy(q['Từ kỳ'], 'Tháng bắt đầu'); g['Đến kỳ'] = q['Đến kỳ'] ? kiemKy(q['Đến kỳ'], 'Tháng kết thúc') : ''; if (g['Đến kỳ'] && g['Đến kỳ'] < g['Từ kỳ']) throw loi('DU_LIEU', 'Tháng kết thúc phải sau tháng bắt đầu.');
+  return khoa(function () {
+    var b = docBang('coDinh'), cu = d.cd ? motDong(b, 'Mã', d.cd, 'khoản chi cố định này', String(d.v), 'coDinh') : null; docNguoiNhan(nguoi, q, g);
+    g['Trạng thái'] = ceo ? 'Đang dùng' : 'Chờ duyệt'; g['Người duyệt'] = ceo ? nguoi.email : ''; g['Ngày duyệt'] = ceo ? homNay() : ''; g['Người sửa'] = nguoi.email;
+    var viet = {}; Object.keys(g).forEach(function (c) { viet[c] = ['Số tiền', 'Ngày trả', 'Ngày duyệt'].indexOf(c) >= 0 ? g[c] : chu(g[c]); });
+    var ma = d.cd, truoc = cu ? JSON.stringify([cu['Số tiền'], cu['Trạng thái']]) : ''; if (cu) sua(b, cu, viet); else { ma = viet['Mã'] = maTiep(b.dong, 'Mã', 'CD-', 4); themDong(b, viet); }
+    ghiNhatKy(nguoi, cu ? 'Sửa chi cố định' : 'Thêm chi cố định', ma, truoc, JSON.stringify([g['Tên khoản'], g['Số tiền'], tt, g['Trạng thái']])); return { cd: ma, goi: taiChi(nguoi) };
+  });
+}
+function doiCoDinh(nguoi, d) {
+  can(nguoi, ['CEO']); var sang = trongDS(d.sang, ['Đang dùng', 'Ngừng'], 'trạng thái');
+  return khoa(function () {
+    var b = docBang('coDinh'), x = motDong(b, 'Mã', d.cd, 'khoản chi cố định này', String(d.v), 'coDinh'), cu = x['Trạng thái'];
+    sua(b, x, { 'Trạng thái': sang, 'Người duyệt': chu(nguoi.email), 'Ngày duyệt': homNay() }); ghiNhatKy(nguoi, 'Đổi trạng thái chi cố định', d.cd, cu, sang); return { cd: d.cd, goi: taiChi(nguoi) };
+  });
+}
+function hanKy(ky, ngay) { var c = new Date(Date.UTC(+ky.slice(0, 4), +ky.slice(5), 0)).getUTCDate(), n = String(Math.min(ngay, c)); return ky + '-' + (n.length < 2 ? '0' + n : n); }
+function lapKyCoDinh(nguoi, d) {
+  can(nguoi, ['CEO', 'KETOAN']); var ky = kiemKy(d.ky, 'Tháng');
+  return khoa(function () {
+    var x = motDong(docBang('coDinh'), 'Mã', d.cd, 'khoản chi cố định này', String(d.v), 'coDinh'), b = docBang('deNghi'), nay = homNay(), tt = x['Tiền tệ'], n = docTien(d.soTien, tt), g = {}; if (x['Trạng thái'] !== 'Đang dùng') throw loi('CHUA_DUYET', 'Khoản chi cố định này chưa được CEO duyệt hoặc đã ngừng.');
+    if (ky < x['Từ kỳ'] || (x['Đến kỳ'] && ky > x['Đến kỳ']) || ky > congNgay(nay, 31).slice(0, 7)) throw loi('DU_LIEU', 'Tháng này không nằm trong thời gian của khoản chi.');
+    var co = b.dong.filter(function (r) { return r['Mã chi cố định'] === d.cd && r['Kỳ'] === ky && r['Trạng thái'] !== 'Đã hủy'; })[0]; if (co) throw loi('TRUNG', 'Tháng này đã lập rồi, số ' + co['Số'] + '.');
+    docNguoiNhan(nguoi, x, g); var trong = n <= Number(x['Số tiền']) || nguoi.vaiTro === 'CEO', ma = maTiep(b.dong, 'Số', 'DC-' + nay.slice(0, 4) + '-', 4); // vượt mức đã duyệt thì CEO duyệt lại
+    themDong(b, { 'Số': ma, 'Ngày lập': nay, 'Người lập': chu(nguoi.phuTrach), 'Loại chi': g['Loại chi'], 'Mã NCC': g['Mã NCC'], 'Người nhận': chu(g['Người nhận']), 'Nội dung': chu(x['Tên khoản'] + ', tháng ' + ky.slice(5) + '/' + ky.slice(0, 4)), 'Số tiền': n, 'Tiền tệ': tt, 'Hạn trả': hanKy(ky, Number(x['Ngày trả'])), 'Cách trả': g['Cách trả'], 'Trạng thái': trong ? 'Đã duyệt' : 'Chờ duyệt', 'Người duyệt': chu(trong ? (nguoi.vaiTro === 'CEO' ? nguoi.email : x['Người duyệt']) : ''), 'Ngày duyệt': trong ? nay : '', 'Mã chi cố định': d.cd, 'Kỳ': chu(ky), 'Ngày sửa': nay, 'Người sửa': chu(nguoi.email) });
+    ghiNhatKy(nguoi, 'Lập chi cố định', ma, '', JSON.stringify([d.cd, ky, n, tt, trong ? 'trong mức' : 'vượt mức'])); return { so: ma, goi: taiChi(nguoi) };
+  });
+}
+
+/* ----- Chứng từ: file nằm trong thư mục CHUNG_TU trên Drive, tab Chung-tu là mục lục. -----
+   App chỉ xin quyền với file do chính nó tạo (drive.file). Không chia sẻ thư mục cho ai: mọi người xem qua máy chủ, đúng quyền của mình. */
+var TM_GOC = 'CHUNG_TU', CT_MAX = 6 * 1024 * 1024;
+function goiDrive(url, o) {
+  o = o || {}; o.muteHttpExceptions = true; o.headers = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }; var r = UrlFetchApp.fetch('https://www.googleapis.com/' + url, o), m = r.getResponseCode();
+  if (m >= 200 && m < 300) return r; console.error('Drive ' + m + ': ' + r.getContentText().slice(0, 500)); var e = loi('LOI_DRIVE', 'Chưa lưu hoặc mở được file trên Drive. Hãy thử lại sau ít phút.'); e.http = m; throw e;
+}
+function thuMuc(duong) { // tạo từng cấp nếu chưa có, nhớ mã thư mục để lần sau không phải tìm
+  var p = PropertiesService.getScriptProperties(), khoaTM = 'TM:' + duong, id = p.getProperty(khoaTM); if (id) return id;
+  var i = duong.lastIndexOf('/'), o = { name: duong.slice(i + 1), mimeType: 'application/vnd.google-apps.folder' }; if (i > 0) o.parents = [thuMuc(duong.slice(0, i))];
+  id = JSON.parse(goiDrive('drive/v3/files?fields=id', { method: 'post', contentType: 'application/json', payload: JSON.stringify(o) }).getContentText()).id; p.setProperty(khoaTM, id); return id;
+}
+function khongDau(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60); }
+function kieuFile(b64) { // xem các byte đầu, không tin tên file hay loại do trình duyệt khai
+  var d = Utilities.base64Decode(b64.slice(0, 16)).map(function (x) { return x & 255; }), dau = function (k) { return k.every(function (x, i) { return d[i] === x; }); };
+  if (dau([0xFF, 0xD8, 0xFF])) return ['image/jpeg', 'jpg']; if (dau([0x89, 0x50, 0x4E, 0x47])) return ['image/png', 'png']; if (dau([0x25, 0x50, 0x44, 0x46])) return ['application/pdf', 'pdf'];
+  throw loi('DU_LIEU', 'Chỉ nhận ảnh JPG, PNG hoặc file PDF.');
+}
+function thayCT(nguoi, c, chi) { // chi: các đề nghị người này được xem, theo số
+  if (xemHetChi(nguoi)) return true; if (c['Nhóm'] === 'chi') return !!chi[c['Số đề nghị']];
+  return c['Nhóm'] === 'ncc' && String(c['Người tải']).toLowerCase() === nguoi.phuTrach; // ủy nhiệm chi có số tài khoản nên không gửi cho Sales, Sản xuất
+}
+function taiChungTu(nguoi, d) {
+  can(nguoi, Object.keys(VAI_TRO)); if (typeof d.nhom !== 'string' || !Object.prototype.hasOwnProperty.call(LOAI_CT, d.nhom)) throw loi('DU_LIEU', 'Không có nhóm chứng từ này.'); var loai = trongDS(d.loai, LOAI_CT[d.nhom], 'loại chứng từ'), b64 = d.duLieu;
+  if (typeof b64 !== 'string' || b64.length < 16 || !/^[A-Za-z0-9+\/]+={0,2}$/.test(b64)) throw loi('DU_LIEU', 'File gửi lên bị lỗi. Hãy chọn lại.'); if (b64.length * 0.75 > CT_MAX) throw loi('DU_LIEU', 'File lớn hơn 6 MB. Hãy chụp lại ảnh nhỏ hơn hoặc nén file.');
+  var kieu = kieuFile(b64); if (d.nhom === 'tra') can(nguoi, ['CEO', 'KETOAN']);
+  return khoa(function () {
+    var nay = homNay(), b = docBang('chungTu'), g = { 'Nhóm': d.nhom, 'Loại': loai }, noi, ma;
+    if (d.nhom === 'ncc') { var x = timNCC(nguoi, docBang('ncc'), d.ncc); if (nguoi.vaiTro === 'SALES' && !laToiNCC(nguoi, x)) throw loi('KHONG_CO_QUYEN', 'Sales không thêm được hồ sơ nhà cung cấp.'); ma = g['Mã NCC'] = x.Ma_NCC; noi = '03_NHA_CUNG_CAP/' + ma; }
+    else {
+      var y = timChi(nguoi, docBang('deNghi'), d.so); if (y['Trạng thái'] === 'Đã hủy') throw loi('DA_HUY', 'Đề nghị này đã hủy.'); ma = g['Số đề nghị'] = y['Số']; g['Mã NCC'] = y['Mã NCC']; noi = '02_DE_NGHI_CHI/' + String(y['Ngày lập']).slice(0, 4) + '/' + String(y['Ngày lập']).slice(0, 7);
+      if (d.nhom === 'tra') { var p = motDong(docBang('chiTien'), 'Số phiếu', d.phieu, 'phiếu chi này'); if (p['Số đề nghị'] !== ma || p['Ngày hủy']) throw loi('DU_LIEU', 'Phiếu chi không đúng.'); g['Số phiếu'] = d.phieu; }
+    }
+    var lan = b.dong.filter(function (c) { return c['Nhóm'] !== 'ncc' === (d.nhom !== 'ncc') && (d.nhom === 'ncc' ? c['Mã NCC'] === ma : c['Số đề nghị'] === ma) && c['Loại'] === loai; }).length + 1, ten = [nay, ma].concat(g['Số phiếu'] ? [g['Số phiếu']] : [], [khongDau(loai), 'v' + (lan < 10 ? '0' : '') + lan]).join('_') + '.' + kieu[1];
+    function gui() { var ranh = 'pefso' + Utilities.getUuid(); var kq = JSON.parse(goiDrive('upload/drive/v3/files?uploadType=multipart&fields=id,trashed', { method: 'post', contentType: 'multipart/related; boundary=' + ranh, payload: '--' + ranh + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: ten, parents: [thuMuc(TM_GOC + '/' + noi)] }) + '\r\n--' + ranh + '\r\nContent-Type: ' + kieu[0] + '\r\nContent-Transfer-Encoding: base64\r\n\r\n' + b64 + '\r\n--' + ranh + '--' }).getContentText()); if (kq.trashed) { var e = loi('LOI_DRIVE', 'Thư mục chứng từ đang nằm trong thùng rác.'); e.http = 404; throw e; } return kq.id; }
+    // Thư mục bị xóa hoặc vào thùng rác: tạo lại các thư mục con trước, vẫn không được mới tạo lại CHUNG_TU.
+    var id = ['TM:' + TM_GOC + '/', 'TM:', null].reduce(function (kq, dau) { if (kq) return kq; try { return gui(); } catch (e) { if (e.http !== 404 || !dau) throw e; var ps = PropertiesService.getScriptProperties(); Object.keys(ps.getProperties()).forEach(function (k) { if (k.indexOf(dau) === 0) ps.deleteProperty(k); }); return ''; } }, '');
+    g['Mã CT'] = maTiep(b.dong, 'Mã CT', 'CT-', 6); g['Tên file'] = ten; g['Mã file'] = chu(id); g['Người tải'] = chu(nguoi.phuTrach); g['Ngày tải'] = nay; themDong(b, g); ghiNhatKy(nguoi, 'Thêm chứng từ', ma, '', g['Mã CT'] + ' ' + ten);
+    return { ct: g['Mã CT'], goi: taiChi(nguoi) };
+  });
+}
+function timCT(nguoi, b, ma) { var c = motDong(b, 'Mã CT', ma, 'chứng từ này'), chi = {}; if (!xemHetChi(nguoi)) docBang('deNghi').dong.forEach(function (x) { if (cuaToiChi(nguoi, x)) chi[x['Số']] = true; }); if (c['Ngày hủy'] || !thayCT(nguoi, c, chi)) throw loi('KHONG_THAY', 'Không tìm thấy chứng từ này.'); return c; }
+function xemChungTu(nguoi, d) {
+  can(nguoi, Object.keys(VAI_TRO)); var c = timCT(nguoi, docBang('chungTu'), d.ct), b64 = Utilities.base64Encode(goiDrive('drive/v3/files/' + encodeURIComponent(c['Mã file']) + '?alt=media').getBlob().getBytes());
+  return { ten: c['Tên file'], kieu: kieuFile(b64)[0], duLieu: b64 };
+}
+function huyChungTu(nguoi, d) {
+  can(nguoi, Object.keys(VAI_TRO)); var lyDo = canLyDo(d.lyDo, 'bỏ chứng từ');
+  return khoa(function () {
+    var b = docBang('chungTu'), c = timCT(nguoi, b, d.ct);
+    if (!xemHetChi(nguoi)) { var duyet = c['Nhóm'] === 'chi' ? timChi(nguoi, docBang('deNghi'), c['Số đề nghị'])['Trạng thái'] === 'Đã duyệt' : nccDuyet(timNCC(nguoi, docBang('ncc'), c['Mã NCC'])); if (duyet || String(c['Người tải']).toLowerCase() !== nguoi.phuTrach) throw loi('KHONG_CO_QUYEN', 'CEO đã duyệt nên chỉ CEO và Kế toán bỏ được chứng từ này.'); }
+    var o = JSON.parse(goiDrive('drive/v3/files/' + encodeURIComponent(c['Mã file']) + '?fields=parents').getContentText());
+    goiDrive('drive/v3/files/' + encodeURIComponent(c['Mã file']) + '?addParents=' + thuMuc(TM_GOC + '/99_DA_HUY') + '&removeParents=' + (o.parents || []).join(','), { method: 'patch', contentType: 'application/json', payload: '{}' });
+    sua(b, c, { 'Ngày hủy': homNay(), 'Người hủy': chu(nguoi.email), 'Lý do hủy': chu(lyDo) }); ghiNhatKy(nguoi, 'Bỏ chứng từ', c['Số đề nghị'] || c['Mã NCC'], c['Mã CT'] + ' ' + c['Tên file'], lyDo);
+    return { goi: taiChi(nguoi) };
+  });
+}
+
+/* ----- Phần tiền chi gửi về app, lọc theo từng dòng. Mỗi lần ghi trả lại cả phần này nên màn hình luôn khớp với Sheet. ----- */
+function taiChi(nguoi) {
+  var het = xemHetChi(nguoi), k = {}, chi = {}, theo = {}, bt = docBang('taiKhoan').dong, ten = {}, dsN = docBang('ncc').dong, phieu = docBang('chiTien').dong; dsN.forEach(function (x) { ten[x.Ma_NCC] = x.Ten_cong_ty; });
+  k.ncc = dsN.filter(function (x) { return thayNCC(nguoi, x); }).map(function (x) { var o = locDong(nguoi, 'ncc', x); o.coTK = !!tkCua(bt, x.Ma_NCC, 'Đang dùng'); o.choTK = !!tkCua(bt, x.Ma_NCC, 'Chờ duyệt'); return o; });
+  k.taiKhoan = bt.filter(function (t) { return het || String(t.Nguoi_nhap).toLowerCase() === nguoi.phuTrach; }).map(function (t) {
+    var o = { ma: t.Ma_TK, ncc: t.Ma_NCC, nganHang: t.Ngan_hang, so: cheTK(t.So_tai_khoan), trangThai: t.Trang_thai, ngay: t.Ngay_nhap, nguoi: t.Nguoi_nhap, lyDo: t.Ly_do };
+    if (nguoi.vaiTro === 'CEO') o.trung = bt.filter(function (y) { return y.Ma_NCC !== t.Ma_NCC && String(y.So_tai_khoan) === String(t.So_tai_khoan) && y.Trang_thai !== 'Trả lại'; }).map(function (y) { return ten[y.Ma_NCC] || y.Ma_NCC; }).join(', ');
+    return o;
+  });
+  phieu.forEach(function (p) { (theo[p['Số đề nghị']] = theo[p['Số đề nghị']] || []).push(p); });
+  k.deNghi = docBang('deNghi').dong.filter(function (x) { return het || cuaToiChi(nguoi, x); }).map(function (x) { chi[x['Số']] = tinhChi(x, theo[x['Số']] || []); return locDong(nguoi, 'deNghi', x); }); k.chi = chi;
+  k.deNghiDon = docBang('deNghiDon').dong.filter(function (r) { return chi[r['Số đề nghị']]; }).map(function (r) { return { so: r['Số đề nghị'], don: r['Số đơn'], tien: r['Số tiền'] }; });
+  k.chiTien = het ? phieu.map(function (p) { return locDong(nguoi, 'chiTien', p); }) : [];
+  k.coDinh = het ? docBang('coDinh').dong.map(function (x) { return locDong(nguoi, 'coDinh', x); }) : [];
+  k.chungTu = docBang('chungTu').dong.filter(function (c) { return !c['Ngày hủy'] && thayCT(nguoi, c, chi); }).map(function (c) { return { ma: c['Mã CT'], nhom: c['Nhóm'], loai: c['Loại'], so: c['Số đề nghị'], phieu: c['Số phiếu'], ncc: c['Mã NCC'], ten: c['Tên file'], nguoi: c['Người tải'], ngay: c['Ngày tải'] }; });
+  k.dmChi = { loai: het ? LOAI_CHI : LOAI_CHI.filter(function (x) { return CHI_KIN.indexOf(x) < 0; }), canDon: CHI_CAN_DON, kin: CHI_KIN, cachTra: CACH_TRA, loaiNCC: LOAI_NCC, nganHang: NGAN_HANG, loaiCT: LOAI_CT, traTu: het ? cacGiaTri(phieu, 'Trả từ') : [] };
+  return k;
+}
+
 /* ---------- Cài đặt: chạy trong trình soạn Apps Script khi cài lần đầu và khi lên bản mới, chạy lại nhiều lần không sao ---------- */
 /* Thêm một lựa chọn vào danh sách chọn sẵn của cột. Ô không có danh sách, hoặc đã có lựa chọn này, thì giữ nguyên. */
 function themLuaChon(ten, cot, them) {
@@ -719,9 +1045,18 @@ function themLuaChon(ten, cot, them) {
   });
   if (doi) { o.setDataValidations(moi); console.log('Đã thêm lựa chọn ' + them + ' vào cột ' + cot); }
 }
+/* Thêm vào cuối tab các cột app cần mà file chưa có. Không đụng cột sẵn có. */
+function themCot(ten) {
+  var s = moBang(ten).s, co = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
+  COT[ten].forEach(function (c) { if (co.indexOf(c) < 0) { var j = s.getLastColumn() + 1; if (j > s.getMaxColumns()) s.insertColumnAfter(s.getMaxColumns()); s.getRange(1, j).setValue(c); console.log('Đã thêm cột ' + c + ' vào tab ' + BANG[ten].tab); } });
+}
+function themTab(ten) {
+  var f = moFile(ten), t = BANG[ten].tab; if (f.getSheetByName(t)) return themCot(ten);
+  var s = f.insertSheet(t); s.getRange(1, 1, 1, COT[ten].length).setValues([COT[ten]]); s.setFrozenRows(1); console.log('Đã thêm tab ' + t);
+}
 function caiDat() {
   var p = PropertiesService.getScriptProperties();
-  ['SHEET_KH', 'SHEET_SP', 'SHEET_GD', 'SHEET_KHSX', 'CLIENT_ID'].forEach(thuocTinh);
+  ['SHEET_KH', 'SHEET_SP', 'SHEET_GD', 'SHEET_KHSX', 'SHEET_NCC', 'CLIENT_ID'].forEach(thuocTinh);
   if (!p.getProperty('SHEET_CH')) {
     var f = SpreadsheetApp.create('PEFSO_App_Cau_hinh'), s = f.getSheets()[0]; s.setName('Nguoi_dung');
     s.getRange(1, 1, 2, 5).setValues([['Email', 'Ten', 'Vai_tro', 'Trang_thai', 'Ghi_chu'], [Session.getEffectiveUser().getEmail(), 'CEO', 'CEO', 'Đang dùng', 'Vai_tro nhận: CEO, SALES, KETOAN, SANXUAT']]);
@@ -735,12 +1070,9 @@ function caiDat() {
   if (!ch.getSheetByName('Cong_ty')) {
     var ct = ch.insertSheet('Cong_ty'); ct.getRange(1, 1, CONG_TY.length + 1, 2).setValues([['Muc', 'Gia_tri']].concat(CONG_TY.map(function (x) { return [x[0], chu(x[1])]; }))); ct.setFrozenRows(1);
   }
-  // Thêm vào cuối tab Don-ban-hang các cột app cần mà file chưa có. Không đụng cột sẵn có.
-  var sd = moBang('don').s, coSan = sd.getRange(1, 1, 1, sd.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim(); });
-  COT.don.forEach(function (c) { if (coSan.indexOf(c) < 0) { var j = sd.getLastColumn() + 1; if (j > sd.getMaxColumns()) sd.insertColumnAfter(sd.getMaxColumns()); sd.getRange(1, j).setValue(c); console.log('Đã thêm cột ' + c); } });
-  var fg = SpreadsheetApp.openById(thuocTinh('SHEET_GD'));
-  if (!fg.getSheetByName('Thu-tien')) { var tm = fg.insertSheet('Thu-tien'); tm.getRange(1, 1, 1, COT.thuTien.length).setValues([COT.thuTien]); tm.setFrozenRows(1); console.log('Đã thêm tab Thu-tien'); }
+  themCot('don'); themCot('ncc'); ['thuTien', 'deNghi', 'deNghiDon', 'chiTien', 'coDinh', 'chungTu', 'taiKhoan'].forEach(themTab);
   themLuaChon('sanPham', 'Category', 'PVC'); themLuaChon('khachDong', 'Dong_san_pham', 'Túi PVC');
-  ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'giaoHang', 'thuTien', 'keHoach', 'nguoiDung', 'congTy'].forEach(function (t) { console.log(BANG[t].tab + ': ' + docBang(t).dong.length + ' dòng'); });
+  ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'giaoHang', 'thuTien', 'keHoach', 'ncc', 'taiKhoan', 'deNghi', 'deNghiDon', 'chiTien', 'coDinh', 'chungTu', 'nguoiDung', 'congTy'].forEach(function (t) { console.log(BANG[t].tab + ': ' + docBang(t).dong.length + ' dòng'); });
+  console.log('Thư mục chứng từ: https://drive.google.com/drive/folders/' + thuMuc(TM_GOC) + ' . Hãy chuyển vào PEFSO_APP, app vẫn tìm thấy.');
   console.log('Cài đặt xong.');
 }

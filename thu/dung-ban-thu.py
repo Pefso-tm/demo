@@ -5,9 +5,9 @@ R=lambda p:open(p,encoding='utf-8').read()
 logo='data:image/png;base64,'+base64.b64encode(open('docs/logo.png','rb').read()).decode()
 noi='''
 (function(){
-  var nay=new Date(Date.now()+252e5).toISOString().slice(0,10),g=taoGoogle(duLieuThu(nay),{SHEET_KH:'kh',SHEET_SP:'sp',SHEET_GD:'gd',SHEET_KHSX:'kx',SHEET_CH:'ch',CLIENT_ID:'thu'});
-  var api=(function(SpreadsheetApp,PropertiesService,CacheService,LockService,ContentService,UrlFetchApp,Utilities){%s
-  ;return doPost})(g.SpreadsheetApp,g.PropertiesService,g.CacheService,g.LockService,g.ContentService,g.UrlFetchApp,g.Utilities);
+  var nay=new Date(Date.now()+252e5).toISOString().slice(0,10),g=taoGoogle(duLieuThu(nay),{SHEET_KH:'kh',SHEET_SP:'sp',SHEET_GD:'gd',SHEET_KHSX:'kx',SHEET_NCC:'nc',SHEET_CH:'ch',CLIENT_ID:'thu'});
+  var api=(function(SpreadsheetApp,PropertiesService,CacheService,LockService,ContentService,UrlFetchApp,Utilities,ScriptApp){%s
+  ;return doPost})(g.SpreadsheetApp,g.PropertiesService,g.CacheService,g.LockService,g.ContentService,g.UrlFetchApp,g.Utilities,g.ScriptApp);
   window.PEFSO_MAY_CHU_THU=function(t){return new Promise(function(k){setTimeout(function(){k(api({postData:{contents:t}}).t)},250)})};
   window.PEFSO_TAI_FILE=function(ten,f){
     if(!window.claude||!window.claude.use){var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=ten;document.body.appendChild(a);a.click();a.remove();return Promise.resolve();}
