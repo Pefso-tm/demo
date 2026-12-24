@@ -23,7 +23,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 
 1. **Kho này công khai.** Không commit mã file Sheet, dữ liệu khách, giá, mật khẩu, Client secret, `CLAUDE.local.md`, `.clasp.json`. Dữ liệu thử phải là hư cấu.
 2. **Quyền kiểm tra ở máy chủ, theo từng cột.** Ẩn nút ở giao diện là chưa đủ. Cột nào không có trong `COT` thì không gửi về app. Cột nào một vai không được xem thì khai ở `COT_THEO_VAI_TRO`.
-3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO.
+3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO. Đã cho phép từ bản 1.6: số tiền trên đề nghị chi (CEO, Kế toán thấy hết, người khác chỉ thấy khoản mình lập) và tổng lương theo tháng (chỉ CEO, Kế toán). Không đọc tab `Gia_theo_NCC`.
 4. **Sales không được gửi báo giá khi CEO chưa duyệt giá.** Sửa báo giá đã duyệt thì phải duyệt lại.
 5. **Tìm cột theo tên ở dòng 1**, không theo vị trí. Không đổi tên, xóa hay chèn cột vào giữa. Cột mới thêm ở cuối, trong `caiDat()`.
 6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master, các cột tiêu đề cam của file kế hoạch sản xuất (`SKU`, `Tiến độ` ở tab `Giao-hang`; từ `Dòng hàng` đến `Năm` ở tab `Ke-hoach`).
@@ -47,6 +47,11 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Vai Sản xuất chỉ nhận `choSX`, `choGiao`, không nhận số tiền; câu báo lỗi cho vai này cũng không nêu số tiền.
 - Chốt đơn thì app thêm dòng vào tab `Ke-hoach`, đưa về Báo giá thì bỏ dòng, hủy thì ghi Tình trạng `Đã hủy`. Chỉ ghi các cột trong `COT.keHoach`.
 - Mỗi Sales chỉ nhận khách có `Nguoi_phu_trach` là email mình, cùng đơn, đợt giao, phiếu thu của khách đó. `chanKhachNguoiKhac()` chạy trong `doPost` trước mọi hành động của Sales và mặc định coi `ma` là số đơn; `taiDuLieu` lọc cùng quy tắc. Hành động hay bảng dữ liệu mới phải qua hai chỗ này. Câu báo lỗi cho Sales không được lộ tên, mã khách của người khác. Chỉ CEO giao khách (`giaoKhach`).
+- Tiền chi: tab `De-nghi-chi`, `De-nghi-chi-don`, `Chi-tien`, `Chi-co-dinh`, `Chung-tu` của file Giao dịch. Chỉ CEO duyệt; sửa khoản đã duyệt thì duyệt lại; Kế toán ghi đã trả, không vượt số đã duyệt. App không chuyển tiền. "Đã trả" và "còn phải trả" là số tính ra (`tinhChi()`), không lưu.
+- Nhà cung cấp và tài khoản nhận tiền: file Suppliers, tab `Nha_cung_cap` và `Tai_khoan_NCC`. Mới thêm thì chờ CEO duyệt mới dùng được; cột `Duyet` trống là chờ duyệt. Đổi tài khoản là thêm dòng mới, số cũ vẫn dùng tới khi CEO duyệt.
+- Số tài khoản đầy đủ chỉ đi qua `xemTaiKhoan`: CEO, hoặc Kế toán khi khoản chuyển khoản đã duyệt và chưa trả xong; mỗi lần xem ghi nhật ký. Mọi chỗ khác, kể cả nhật ký và câu báo lỗi, chỉ có 4 số cuối. Giấy tờ cá nhân không đưa vào app.
+- Hành động về tiền chi dùng khóa `so`, `ncc`, `cd`, `ct`, không dùng `ma` (`ma` là số đơn). Ghi xong trả về `goi: taiChi(nguoi)`, app thay cả phần tiền chi.
+- Chứng từ nằm trong thư mục `CHUNG_TU` trên Drive, quyền `drive.file`, mục lục ở tab `Chung-tu`. Mã file Drive không gửi về app. Bỏ chứng từ thì chuyển sang `99_DA_HUY`, không xóa. Ủy nhiệm chi có số tài khoản nên chỉ CEO, Kế toán xem.
 - Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
 - MISA giữ sổ kế toán chính thức. App chỉ theo dõi công nợ.
 
@@ -69,6 +74,8 @@ python3 thu/cai-app-dang-nhap.py # cài app, đăng nhập, mất mạng
 node thu/don-hang.js             # giao diện bản 1.4: PO, đợt giao, hủy đơn, hết hiệu lực, túi PVC (cần playwright cho Node)
 node thu/tien-thu.js             # giao diện bản 1.5: tiền thu, chặn sản xuất và giao hàng, ngoại lệ (cần playwright cho Node)
 ```
+
+Bài `node thu/tien-chi.js` kiểm giao diện bản 1.6: đề nghị chi, nhà cung cấp, tài khoản, chi cố định, chứng từ (cần playwright cho Node).
 
 Bài `node thu/phan-khach.js` kiểm giao diện chọn từ danh sách và phân khách (cần playwright cho Node).
 
