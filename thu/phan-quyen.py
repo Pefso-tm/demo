@@ -21,10 +21,10 @@ with sync_playwright() as p:
         g.goto(URL);g.click('[data-e=ceo]');g.click('nav >> text=Phân quyền');g.wait_for_selector('[data-nv]');g.wait_for_timeout(200);chup('quyen')
         g.click('#themnv');g.fill('[name=email]','lan@vidu.test');g.fill('[name=ten]','Lan');g.select_option('[name=vaiTro]','KETOAN');chup('them');g.click('dialog .chinh');g.wait_for_selector('#dsnv >> text=lan@vidu.test')
         g.click('[data-nv="0"]');assert g.is_disabled('[name=vaiTro]');g.fill('[name=ten]','Tony');g.click('dialog .chinh');g.wait_for_selector('#dsnv >> text=Tony')
-        g.click('[data-nv="5"]');g.select_option('[name=trangThai]','Ngừng');g.click('dialog .chinh');g.wait_for_selector('text=Kế toán, đã ngừng')
+        g.click('[data-nv="6"]');g.select_option('[name=trangThai]','Ngừng');g.click('dialog .chinh');g.wait_for_selector('text=Kế toán, đã ngừng')
         g.click('[data-thu=SANXUAT]');g.wait_for_selector('.thuvai');g.wait_for_selector('h1:has-text("Tổng quan")');chup('thu');t=g.inner_text('body');assert 'USD' not in t and 'Phân quyền' not in t
         g.click('#vethat');g.wait_for_selector('#themnv');assert g.locator('.thuvai').count()==0
-        g.click('[data-thu=SALES]');g.wait_for_selector('.thuvai');g.click('text=Tạo báo giá');g.fill('#kh','abc');g.click('#vethat');g.wait_for_selector('dialog >> text=Bỏ và đổi vai');g.click('dialog >> text=Bỏ và đổi vai');g.wait_for_selector('#themnv')
+        g.click('[data-thu1="sales@vidu.test"]');g.wait_for_selector('.thuvai');g.click('text=Tạo báo giá');g.click('#kh');g.click('.hopchon [data-v]');g.click('#vethat');g.wait_for_selector('dialog >> text=Bỏ và đổi vai');g.click('dialog >> text=Bỏ và đổi vai');g.wait_for_selector('#themnv')
         g.click('.toi');chup('tk')
     print('lỗi',err)
     sys.exit(1 if err else 0)

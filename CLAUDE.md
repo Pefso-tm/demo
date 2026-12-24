@@ -46,6 +46,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Đủ tiền cọc mới sang Đang sản xuất. `Cách thu còn lại` là `Khi hàng lên tàu` (khách nước ngoài) hoặc `Trước khi giao` (khách trong nước, trả đủ mới giao). Ngoại lệ chỉ CEO duyệt, có lý do, qua `duyetNgoaiLe`. Xem `tinhThu()`.
 - Vai Sản xuất chỉ nhận `choSX`, `choGiao`, không nhận số tiền; câu báo lỗi cho vai này cũng không nêu số tiền.
 - Chốt đơn thì app thêm dòng vào tab `Ke-hoach`, đưa về Báo giá thì bỏ dòng, hủy thì ghi Tình trạng `Đã hủy`. Chỉ ghi các cột trong `COT.keHoach`.
+- Mỗi Sales chỉ nhận khách có `Nguoi_phu_trach` là email mình, cùng đơn, đợt giao, phiếu thu của khách đó. `chanKhachNguoiKhac()` chạy trong `doPost` trước mọi hành động của Sales và mặc định coi `ma` là số đơn; `taiDuLieu` lọc cùng quy tắc. Hành động hay bảng dữ liệu mới phải qua hai chỗ này. Câu báo lỗi cho Sales không được lộ tên, mã khách của người khác. Chỉ CEO giao khách (`giaoKhach`).
 - Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
 - MISA giữ sổ kế toán chính thức. App chỉ theo dõi công nợ.
 
@@ -53,6 +54,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 
 - Cam `#f79733` của logo là màu chủ đạo, xanh lá đậm `#12352e` cho chữ, nền trắng và xám nhạt. Chữ Be Vietnam Pro. Họa tiết đan mây chỉ dùng ở màn hình đăng nhập và menu.
 - Mọi trang con có nút quay lại. Cỡ ô bấm tối thiểu 44px. Thử ở bề rộng 375px và 1280px.
+- Khách, sản phẩm và các ô có giá trị quen dùng phải chọn từ danh sách (`chonKhach`, `chonSP`, `truongChon`), không bắt gõ mã.
 - Không dùng `alert`, `confirm`: đã có `bao()`, `hoi()`, `hopThoai()`, `nhapNhanh()`.
 - CSP trong `index.html` chỉ cho script của chính trang. Thư viện mới phải đặt trong `docs/`.
 
@@ -67,6 +69,8 @@ python3 thu/cai-app-dang-nhap.py # cài app, đăng nhập, mất mạng
 node thu/don-hang.js             # giao diện bản 1.4: PO, đợt giao, hủy đơn, hết hiệu lực, túi PVC (cần playwright cho Node)
 node thu/tien-thu.js             # giao diện bản 1.5: tiền thu, chặn sản xuất và giao hàng, ngoại lệ (cần playwright cho Node)
 ```
+
+Bài `node thu/phan-khach.js` kiểm giao diện chọn từ danh sách và phân khách (cần playwright cho Node).
 
 Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
 

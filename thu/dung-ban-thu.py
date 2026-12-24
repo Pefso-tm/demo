@@ -14,7 +14,7 @@ noi='''
     return window.claude.use('downloads').then(function(d){if(!d)throw new Error('Trang này chưa cho tải file.');return d.save({filename:ten,data:f}).catch(function(){throw new Error('File chưa được tải. Hãy bấm lại và chọn đồng ý.')})});
   };
   window.PEFSO_DANG_NHAP_THU=function(o,vao){
-    o.style.display='grid';o.style.gap='10px';o.innerHTML=[['ceo','CEO'],['sales','Sales'],['ketoan','Kế toán'],['sanxuat','Quản lý sản xuất']].map(function(x){return '<button class="nut" data-e="'+x[0]+'">Vào thử vai '+x[1]+'</button>'}).join('');
+    o.style.display='grid';o.style.gap='10px';o.innerHTML=[['ceo','CEO'],['sales','Sales'],['sales2','Sales thứ hai'],['ketoan','Kế toán'],['sanxuat','Quản lý sản xuất']].map(function(x){return '<button class="nut" data-e="'+x[0]+'">Vào thử vai '+x[1]+'</button>'}).join('');
     o.parentNode.querySelector('p').textContent='Bản dùng thử với dữ liệu hư cấu. Chọn một vai trò để xem.';
     o.onclick=function(e){var v=e.target.dataset.e;if(v)vao(JSON.stringify({aud:'thu',iss:'accounts.google.com',exp:Date.now()/1000+3600,email_verified:'true',email:v+'@vidu.test'}))};
   };

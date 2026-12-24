@@ -54,6 +54,12 @@ Nhân viên không cần quyền vào các file Sheet gốc. Nếu họ đang c�
 
 Mỗi máy đăng nhập một lần dùng được 7 ngày. App cần mạng để xem và lưu dữ liệu; điện thoại không giữ dữ liệu khách hay giá.
 
+## Nhiều Sales: phân khách
+
+Mỗi Sales chỉ nhận khách được giao cho mình, cùng đơn, đợt giao và tiền thu của khách đó. CEO vào **Khách hàng**, bấm **Phân khách**, đánh dấu nhiều khách rồi chọn Sales. Người phụ trách được ghi bằng email ở cột `Nguoi_phu_trach` của tab `Khach_hang`. Ô trống thì không Sales nào thấy. Khách do Sales thêm tự thuộc về Sales đó.
+
+Khi thêm trùng khách của người khác, Sales chỉ thấy câu báo đã có, không thấy tên hay mã khách. CEO bấm **Xem thử** cạnh tên từng Sales ở mục Phân quyền để kiểm tra.
+
 ## Duyệt giá
 
 Sales lưu báo giá, CEO bấm "Duyệt giá", sau đó mới tải PDF và gửi khách được. Sửa báo giá đã duyệt thì phải duyệt lại. Hiệu lực mặc định 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá. Hết hiệu lực thì không chốt được đơn, CEO duyệt lại thì hiệu lực tính lại từ hôm đó.
@@ -90,12 +96,15 @@ Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `B
 
 File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút, app không lưu bản sao. Địa chỉ, điện thoại và ghi chú chung in trên báo giá nằm ở tab `Cong_ty` của file `PEFSO_App_Cau_hinh`.
 
-## Quyền trong bản 1.5
+## Quyền trong bản 1.5.1
+
+Với Sales, "có" chỉ áp dụng cho khách được giao và đơn của các khách đó.
 
 | Việc | CEO | Sales | Kế toán | Sản xuất |
 |---|---|---|---|---|
 | Xem khách | có | có | có | tên, thị trường |
 | Thêm, sửa khách | có | có | | |
+| Phân khách cho Sales | có | | | |
 | Thêm sản phẩm mới (bản nháp, chờ duyệt) | có | có | | |
 | Xem giá bán, tổng tiền | có | có | có | |
 | Lập, sửa báo giá | có | có | | |

@@ -3,7 +3,7 @@
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  */
-var PHIEN_BAN = '1.5.0';
+var PHIEN_BAN = '1.5.1';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -86,13 +86,14 @@ function doPost(e) {
     var nguoi = nguoiTuPhien(y.token, y.vaiThu);
     var ham = Object.prototype.hasOwnProperty.call(HANH_DONG, y.action) ? HANH_DONG[y.action] : null;
     if (!ham) throw loi('KHONG_HO_TRO', 'Máy chủ chưa có chức năng "' + y.action + '". Cần triển khai lại bản Code.gs mới nhất.');
+    if (nguoi.vaiTro === 'SALES') chanKhachNguoiKhac(nguoi, y.action, y.data || {});
     return traLoi({ ok: true, data: ham(nguoi, y.data || {}) });
   } catch (err) {
     if (!err.ma) console.error(err && err.stack || err);
     return traLoi({ ok: false, ma: err.ma || 'LOI_MAY_CHU', trung: err.trung, loi: err.ma ? err.message : 'Máy chủ gặp lỗi. Dữ liệu vừa nhập có thể chưa được lưu, hãy tải lại rồi kiểm tra.' });
   }
 }
-var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe, dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
+var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe, dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
 
 function traLoi(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function loi(ma, thongBao) { var e = new Error(thongBao); e.ma = ma; return e; }
@@ -122,7 +123,11 @@ function nguoiTuPhien(token, vaiThu) {
   if (!email || Number(ph[0]) < Date.now()) throw loi('HET_PHIEN', 'Phiên làm việc đã hết. Hãy đăng nhập lại.');
   var n = timNguoi(email); n._token = token; n.vaiThat = n.vaiTro;
   // CEO xem thử vai trò khác: máy chủ áp đúng quyền của vai đó, chỉ có thể hạ quyền chứ không nâng.
-  if (vaiThu && n.vaiThat === 'CEO' && Object.prototype.hasOwnProperty.call(VAI_TRO, vaiThu)) n.vaiTro = vaiThu;
+  // "SALES:email" là xem đúng như một Sales cụ thể, chỉ thấy khách của người đó.
+  var th = String(vaiThu || '').split(':'); n.phuTrach = email;
+  if (n.vaiThat === 'CEO' && Object.prototype.hasOwnProperty.call(VAI_TRO, th[0])) {
+    n.vaiTro = th[0]; if (th[0] === 'SALES' && th[1]) { var s = timNguoi(th[1]); if (s.vaiTro !== 'SALES') throw loi('DU_LIEU', 'Người này không còn là Sales.'); n.phuTrach = s.email; n.ten = s.ten; }
+  }
   return n;
 }
 function timNguoi(email) {
@@ -175,6 +180,45 @@ function ghiNhatKy(nguoi, viec, ma, cu, moi) {
   themDong(b, { Thoi_gian: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss'), Email: chu(nguoi.email), Viec: chu(viec + (nguoi.vaiThat && nguoi.vaiThat !== nguoi.vaiTro ? ' (thử vai ' + VAI_TRO[nguoi.vaiTro] + ')' : '')), Ma: chu(ma), Truoc: chu(String(cu).slice(0, 2000)), Sau: chu(String(moi).slice(0, 2000)) });
 }
 
+/* ---------- Phân khách cho Sales ----------
+   Cột Nguoi_phu_trach của tab Khach_hang ghi email người phụ trách. Sales chỉ nhận khách của mình, cùng đơn, đợt giao, tiền thu của khách đó.
+   Ô trống hoặc ghi sai thì không Sales nào thấy, chỉ CEO, Kế toán (và tên khách cho Sản xuất). */
+function emailPT(k) { return String(k.Nguoi_phu_trach || '').trim().toLowerCase(); }
+function khachCua(nguoi, ds) { var r = {}; (ds || docBang('khach').dong).forEach(function (k) { if (emailPT(k) === nguoi.phuTrach) r[k.Ma_KH] = true; }); return r; }
+function cuaMinh(ds, ma) { return typeof ma === 'string' && Object.prototype.hasOwnProperty.call(ds, ma); }
+// Chạy trước mọi việc của Sales. Việc mới thêm sau này mặc định coi "ma" là số đơn và bị kiểm tra.
+function chanKhachNguoiKhac(nguoi, viec, d) {
+  if (['taiDuLieu', 'dangXuat', 'luuSanPham'].indexOf(viec) >= 0) return;
+  var ds = khachCua(nguoi);
+  if (viec === 'luuKhach' || viec === 'luuKhachDong') { if (d.ma && !cuaMinh(ds, d.ma)) throw loi('KHONG_THAY', 'Không tìm thấy khách này trong danh sách của bạn.'); return; }
+  if (d.ma) { var o = docBang('don').dong.filter(function (x) { return x['Số'] === d.ma; })[0]; if (!o || !cuaMinh(ds, o['Mã KH'])) throw loi('KHONG_THAY', 'Không tìm thấy đơn này trong danh sách của bạn.'); }
+  if (d.giaTri && d.giaTri['Mã KH'] && !cuaMinh(ds, d.giaTri['Mã KH'])) throw loi('DU_LIEU', 'Khách này không có trong danh sách của bạn.');
+}
+function nguoiNhanKhach() { return docBang('nguoiDung').dong.filter(function (x) { return x.Vai_tro === 'SALES' || x.Vai_tro === 'CEO'; }).map(function (x) { return { email: String(x.Email).trim().toLowerCase(), ten: String(x.Ten || x.Email), vaiTro: x.Vai_tro, dung: x.Trang_thai === 'Đang dùng' }; }); }
+function kiemPhuTrach(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (email && !nguoiNhanKhach().some(function (x) { return x.dung && x.email === email; })) throw loi('DU_LIEU', 'Người phụ trách phải là Sales hoặc CEO đang dùng app.');
+  return email;
+}
+function giaoKhach(nguoi, d) {
+  can(nguoi, ['CEO']);
+  if (!Array.isArray(d.ds) || !d.ds.length || d.ds.length > 1000) throw loi('DU_LIEU', 'Cần chọn ít nhất một khách.');
+  var email = kiemPhuTrach(d.email);
+  return khoa(function () {
+    var b = docBang('khach'), theo = {}, sua = []; b.dong.forEach(function (k) { theo[k.Ma_KH] = k; });
+    d.ds.forEach(function (x) {
+      var k = x && cuaMinh(theo, x.ma) ? theo[x.ma] : null; if (!k) throw loi('KHONG_THAY', 'Có khách không còn trong file. Hãy tải lại.');
+      if (phienBanDong('khach', k) !== x.v) throw loi('DA_DOI', 'Khách ' + k.Ma_KH + ' vừa được người khác sửa. Chưa giao khách nào, hãy tải lại rồi làm lại.');
+      if (sua.indexOf(k) < 0) sua.push(k);
+    });
+    var truoc = sua.map(function (k) { return k.Ma_KH + ':' + emailPT(k); }).join(', ');
+    sua.forEach(function (k) { ghiO(b, k._hang, { Nguoi_phu_trach: chu(email) }); k.Nguoi_phu_trach = email; });
+    ghiNhatKy(nguoi, 'Giao khách', sua.length + ' khách', truoc, email || 'chưa giao cho ai');
+    return { khach: sua.map(function (k) { return locDong(nguoi, 'khach', k); }) };
+  });
+}
+function cacGiaTri(ds, c) { var r = []; ds.forEach(function (o) { var v = String(o[c] || '').trim(); if (v && v.length < 60 && r.indexOf(v) < 0) r.push(v); }); return r.sort(); }
+
 /* ---------- Tải dữ liệu theo quyền ---------- */
 function cotDuocXem(nguoi, ten) { var r = COT_THEO_VAI_TRO[nguoi.vaiTro]; return r && r[ten] ? r[ten] : COT[ten]; }
 function locDong(nguoi, ten, o) { var r = ten === 'donDong' || ten === 'sanPham' ? {} : { _v: phienBanDong(ten, o) }; cotDuocXem(nguoi, ten).forEach(function (c) { r[c] = o[c] === undefined ? '' : o[c]; }); return r; }
@@ -184,12 +228,20 @@ function taiDuLieu(nguoi) {
     danhMuc: { trangThaiDon: TRANG_THAI_DON, duocChuyen: DUOC_CHUYEN, dongSP: DONG_SP, trangThaiKH: TRANG_THAI_KH, tienTe: TIEN_TE, incoterms: INCOTERMS, nhomSP: NHOM_SP, dauMa: DAU_MA, hieuLuc: HIEU_LUC, dangLam: DANG_LAM, conThu: CON_THU, cachThu: CACH_THU }
   };
   if (nguoi.vaiTro !== 'SANXUAT') { kq.congTy = {}; docBang('congTy').dong.forEach(function (d) { kq.congTy[d.Muc] = d.Gia_tri; }); }
-  var don = [];
+  var don = [], cuaToi = null, donToi = {};
   ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'giaoHang'].forEach(function (t) {
-    var ds = cotDuocXem(nguoi, t).length ? docBang(t).dong : []; if (t === 'don') don = ds;
+    var ds = cotDuocXem(nguoi, t).length ? docBang(t).dong : [];
+    if (t === 'khach' && nguoi.vaiTro !== 'SANXUAT') { kq.danhMuc.thiTruong = cacGiaTri(ds, 'Thi_truong'); kq.danhMuc.vaiTroKH = cacGiaTri(ds, 'Vai_tro'); }
+    if (nguoi.vaiTro === 'SALES') {
+      if (t === 'khach') cuaToi = khachCua(nguoi, ds);
+      if (t !== 'sanPham') ds = ds.filter(function (o) { return t === 'khach' || t === 'khachDong' ? cuaMinh(cuaToi, o.Ma_KH) : t === 'don' ? cuaMinh(cuaToi, o['Mã KH']) : cuaMinh(donToi, o['Số đơn']); });
+      if (t === 'don') ds.forEach(function (o) { donToi[o['Số']] = true; });
+    }
+    if (t === 'don') don = ds;
     kq[t] = ds.map(function (o) { return locDong(nguoi, t, o); });
   });
-  var phieu = docBang('thuTien').dong, theo = {}; phieu.forEach(function (p) { (theo[p['Số đơn']] = theo[p['Số đơn']] || []).push(p); });
+  if (nguoi.vaiTro !== 'SANXUAT') kq.nhanVien = nguoi.vaiTro === 'SALES' ? [{ email: nguoi.phuTrach, ten: nguoi.ten, vaiTro: 'SALES', dung: true }] : nguoiNhanKhach();
+  var phieu = docBang('thuTien').dong, theo = {}; if (nguoi.vaiTro === 'SALES') phieu = phieu.filter(function (p) { return cuaMinh(donToi, p['Số đơn']); }); phieu.forEach(function (p) { (theo[p['Số đơn']] = theo[p['Số đơn']] || []).push(p); });
   kq.thuTien = cotDuocXem(nguoi, 'thuTien').length ? phieu.map(function (o) { return locDong(nguoi, 'thuTien', o); }) : [];
   kq.thu = {}; don.forEach(function (o) { if (o['Trạng thái'] !== 'Báo giá' && !o['Ngày hủy']) kq.thu[o['Số']] = locThu(nguoi, tinhThu(o, theo[o['Số']] || [])); });
   return kq;
@@ -225,6 +277,8 @@ function luuKhach(nguoi, d) {
   can(nguoi, ['CEO', 'SALES']);
   var g = {}; SUA_KHACH.forEach(function (c) { if (d.giaTri && d.giaTri[c] !== undefined) g[c] = String(d.giaTri[c]).trim().slice(0, 5000); });
   if (g.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g.Email)) throw loi('DU_LIEU', 'Email chính không đúng dạng.');
+  // Chỉ CEO đổi người phụ trách. Khách do Sales thêm thì tự thuộc về Sales đó.
+  if (nguoi.vaiTro === 'SALES') { delete g.Nguoi_phu_trach; if (!d.ma) g.Nguoi_phu_trach = nguoi.phuTrach; } else if (g.Nguoi_phu_trach !== undefined) g.Nguoi_phu_trach = kiemPhuTrach(g.Nguoi_phu_trach);
   return khoa(function () {
     var b = docBang('khach');
     if (d.ma) {
@@ -239,6 +293,7 @@ function luuKhach(nguoi, d) {
     if (!g.Ten_cong_ty) throw loi('DU_LIEU', 'Cần nhập tên công ty.');
     if (DONG_SP.indexOf(d.dongSP) < 0) throw loi('DU_LIEU', 'Cần chọn dòng sản phẩm khách quan tâm.');
     var trung = b.dong.filter(function (x) { return chuan(x.Ten_cong_ty) === chuan(g.Ten_cong_ty) || (g.Email && (x.Email + ' ' + x.Email_khac).toLowerCase().split(/[\s;,]+/).indexOf(g.Email.toLowerCase()) >= 0); })[0];
+    if (trung && nguoi.vaiTro === 'SALES' && emailPT(trung) !== nguoi.phuTrach) throw loi('TRUNG', 'Công ty đã có khách này và bạn không phụ trách. Hãy báo CEO để được giao khách.'); // không nêu tên, mã
     if (trung) { var et = loi('TRUNG', 'Có thể khách đã có: ' + trung.Ma_KH + ' ' + trung.Ten_cong_ty + '.'); et.trung = trung.Ma_KH; throw et; }
     var ma = maTiep(b.dong, 'Ma_KH', 'KH-', 4), h = b.s.getLastRow() + 1, moi = { Ma_KH: ma }, ghi = { Ma_KH: ma };
     Object.keys(g).forEach(function (c) { moi[c] = g[c]; ghi[c] = chu(g[c]); });
