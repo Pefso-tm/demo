@@ -109,7 +109,7 @@ Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `B
 
 File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút, app không lưu bản sao. Địa chỉ, điện thoại và ghi chú chung in trên báo giá nằm ở tab `Cong_ty` của file `PEFSO_App_Cau_hinh`.
 
-## Quyền trong bản 1.6.0
+## Quyền trong bản 1.6.1
 
 Với Sales, "có" chỉ áp dụng cho khách được giao và đơn của các khách đó.
 
@@ -141,6 +141,7 @@ Với Sales, "có" chỉ áp dụng cho khách được giao và đơn của cá
 | Xem đề nghị chi | tất cả | mình lập | tất cả | mình lập |
 | Duyệt chi, duyệt nhà cung cấp và tài khoản | có | | | |
 | Ghi đã trả tiền, hủy phiếu chi | có | | có | |
+| Xóa nhà cung cấp khỏi danh sách | có | | | |
 | Chi cố định | khai, duyệt | | khai | |
 | Thêm nhà cung cấp | có | | có, chờ duyệt | có, chờ duyệt |
 | Xem số tài khoản đầy đủ | có | | khi khoản chi đã duyệt, chưa trả xong | |
