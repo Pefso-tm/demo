@@ -64,6 +64,14 @@ Sales lưu báo giá, CEO bấm "Duyệt giá", sau đó mới tải PDF và g�
 - Đơn có chia đợt phải giao đủ mới chuyển sang "Đã xuất giao". Khách đồng ý nhận thiếu thì chỉ CEO chuyển được.
 - Hủy đơn phải ghi lý do, không xóa dữ liệu. Đơn đã giao một phần thì không hủy được.
 
+## Tiền thu
+
+- Chưa nhận đủ tiền đặt cọc thì đơn chưa chuyển sang sản xuất được. Đơn không ghi % đặt cọc cũng phải CEO duyệt ngoại lệ.
+- Phần còn lại thu khi hàng lên tàu, hoặc trước khi giao với khách trong nước. Loại "trước khi giao" thì trả đủ mới ghi giao hàng được.
+- Còn thiếu tiền thì chưa sang "Đã thu tiền" được. Mọi trường hợp ngoại lệ do CEO duyệt, có ghi lý do.
+- Phí ngân hàng bị trừ vẫn tính là khách đã trả. Ghi nhầm thì hủy phiếu thu, không xóa.
+- App chỉ theo dõi. Sổ kế toán chính thức ở MISA.
+
 ## Mã sản phẩm
 
 Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `BM`. Túi PVC: `PV`. Máy chủ từ chối mã sai đầu.
@@ -75,12 +83,14 @@ Banneton: `BN` (rổ), `LN` (lót), `AC` (phụ kiện). Que mây: `RT`. Tre: `B
 | Lưu báo giá, đơn | file Giao dịch, tab `Don-ban-hang` và `Don-ban-hang-dong` |
 | Số PO, hủy đơn | file Giao dịch, tab `Don-ban-hang` |
 | Đợt giao hàng | file Kế hoạch sản xuất, tab `Giao-hang`. App không ghi vào cột tiêu đề cam |
+| Tiền khách trả | file Giao dịch, tab `Thu-tien`, mỗi lần tiền về một dòng |
+| Chốt đơn, đổi PO, hủy đơn | file Kế hoạch sản xuất, tab `Ke-hoach`, mỗi mặt hàng một dòng, không có giá |
 | Thêm, sửa khách | file Customers, tab `Khach_hang` và `KH_theo_dong_hang` |
 | Thêm sản phẩm | file Product Master, tab `Product Master`, trạng thái `Draft` |
 
 File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút, app không lưu bản sao. Địa chỉ, điện thoại và ghi chú chung in trên báo giá nằm ở tab `Cong_ty` của file `PEFSO_App_Cau_hinh`.
 
-## Quyền trong bản 1.4
+## Quyền trong bản 1.5
 
 | Việc | CEO | Sales | Kế toán | Sản xuất |
 |---|---|---|---|---|
@@ -100,6 +110,9 @@ File PDF báo giá được tạo từ dữ liệu đơn mỗi lần bấm nút,
 | Hủy báo giá | có | có | | |
 | Hủy đơn đã chốt, khôi phục đơn đã hủy | có | | | |
 | Xem lý do hủy | có | có | có | |
+| Xem tiền thu, khoản còn nợ | có | có | có | chỉ biết được làm, được giao hay chưa |
+| Ghi tiền về, hủy phiếu thu, sửa hạn thu | có | | có | |
+| Duyệt ngoại lệ về tiền | có | | | |
 | Đã thu tiền, Đóng | có | | có | |
 | Đưa đơn về bước trước | có | | | |
 

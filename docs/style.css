@@ -80,3 +80,12 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 .vai li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px}.vai small,.vai b{display:block}.vai .nhan{margin-top:6px}.vai .nut{flex:none}input[readonly]{background:var(--nen);color:var(--mo)}
 .thuvai{background:var(--la);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 32px;font-size:14px}.thuvai button{background:#fff;color:var(--la);border:0;border-radius:8px;font-weight:600;padding:6px 12px;min-height:38px;cursor:pointer;flex:none}
 @media(max-width:760px){.thuvai{padding:calc(8px + env(safe-area-inset-top)) 16px 8px}.thuvai+.thanh{padding-top:8px}.ben a{font-size:11.5px}}
+
+/* Tiền thu */
+.o.tienthu{grid-template-columns:repeat(3,1fr);margin-bottom:12px}
+.o.tienthu strong{font-size:17px;line-height:1.35}
+.o.tienthu strong span{display:block;font-size:inherit;color:inherit;margin:0}
+.o.tienthu strong.tre{color:#b3261e}
+.chan{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.o.tienthu+h2,.o.tienthu+.nut+h2{margin-top:28px}
+@media(max-width:700px){.o.tienthu{grid-template-columns:1fr}.o.tienthu a{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline;gap:12px;min-height:44px}.o.tienthu strong{text-align:right}}

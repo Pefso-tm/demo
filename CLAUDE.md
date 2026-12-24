@@ -26,7 +26,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO.
 4. **Sales không được gửi báo giá khi CEO chưa duyệt giá.** Sửa báo giá đã duyệt thì phải duyệt lại.
 5. **Tìm cột theo tên ở dòng 1**, không theo vị trí. Không đổi tên, xóa hay chèn cột vào giữa. Cột mới thêm ở cuối, trong `caiDat()`.
-6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master, các cột tiêu đề cam của file kế hoạch sản xuất (`SKU`, `Tiến độ` ở tab `Giao-hang`).
+6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master, các cột tiêu đề cam của file kế hoạch sản xuất (`SKU`, `Tiến độ` ở tab `Giao-hang`; từ `Dòng hàng` đến `Năm` ở tab `Ke-hoach`).
 7. **Chữ người dùng nhập phải đi qua `chu()`** trước khi ghi Sheet (chặn công thức, giữ số 0 và dấu + của điện thoại). Khi hiện ra HTML phải qua `h()`.
 8. **Mọi thao tác ghi nằm trong `khoa()`**, có so phiên bản dòng (`_v`) để không đè bản người khác vừa sửa, và có `ghiNhatKy()`.
 9. **Không bao giờ hiện dữ liệu mẫu trong app thật.** Lỗi máy chủ thì báo lỗi.
@@ -42,6 +42,10 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Báo giá có hiệu lực 30 ngày kể từ ngày duyệt, sửa được trên từng báo giá. Hết hiệu lực thì không chốt được, CEO duyệt lại là tính lại từ hôm đó.
 - Hủy đơn chỉ ghi `Ngày hủy`, `Người hủy`, `Lý do hủy`; `Trạng thái` giữ bước lúc hủy. Đếm hay lọc đơn phải loại đơn có `Ngày hủy`.
 - Đợt giao chỉ lưu ở tab `Giao-hang` của file kế hoạch sản xuất, nối bằng `Số đơn` + `Dòng`. Đơn đang có đợt giao thì không đưa về Báo giá, để số dòng không bị lệch.
+- Tiền thu lưu ở tab `Thu-tien` của file Giao dịch, mỗi lần tiền về một dòng, số phiếu `PT-2026-0001`. Đã trả = tiền về + phí ngân hàng. Ghi nhầm thì hủy phiếu, không xóa.
+- Đủ tiền cọc mới sang Đang sản xuất. `Cách thu còn lại` là `Khi hàng lên tàu` (khách nước ngoài) hoặc `Trước khi giao` (khách trong nước, trả đủ mới giao). Ngoại lệ chỉ CEO duyệt, có lý do, qua `duyetNgoaiLe`. Xem `tinhThu()`.
+- Vai Sản xuất chỉ nhận `choSX`, `choGiao`, không nhận số tiền; câu báo lỗi cho vai này cũng không nêu số tiền.
+- Chốt đơn thì app thêm dòng vào tab `Ke-hoach`, đưa về Báo giá thì bỏ dòng, hủy thì ghi Tình trạng `Đã hủy`. Chỉ ghi các cột trong `COT.keHoach`.
 - Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
 - MISA giữ sổ kế toán chính thức. App chỉ theo dõi công nợ.
 
@@ -61,6 +65,7 @@ python3 thu/giao-dien.py         # giao diện, PDF (cần playwright và Chrome
 python3 thu/phan-quyen.py        # phân quyền, xem thử vai
 python3 thu/cai-app-dang-nhap.py # cài app, đăng nhập, mất mạng
 node thu/don-hang.js             # giao diện bản 1.4: PO, đợt giao, hủy đơn, hết hiệu lực, túi PVC (cần playwright cho Node)
+node thu/tien-thu.js             # giao diện bản 1.5: tiền thu, chặn sản xuất và giao hàng, ngoại lệ (cần playwright cho Node)
 ```
 
 Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
@@ -70,5 +75,6 @@ Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **khôn
 - **Giao diện:** đẩy nhánh `main`, GitHub Pages tự cập nhật từ `docs/` sau 1 đến 3 phút. Khi thêm hoặc đổi tên file, cập nhật danh sách `FILE` và tăng số ở `KHO` trong `docs/sw.js`.
 - **Máy chủ:** đẩy lên GitHub **không** cập nhật Apps Script. Phải đưa `Code.gs` vào dự án Apps Script, rồi Deploy, Manage deployments, sửa bản đang dùng, chọn New version. Không tạo New deployment vì địa chỉ `/exec` sẽ khác.
 - Tăng `PHIEN_BAN` trong `Code.gs` mỗi lần sửa. Mở địa chỉ `/exec` để xem phiên bản đang chạy.
+- Bản có cột hoặc tab mới: dán `Code.gs`, chạy `caiDat` trước, rồi mới Deploy New version. Làm ngược thì app báo thiếu cột.
 - Đưa máy chủ lên trước, giao diện sau, để giao diện mới không gọi chức năng chưa có.
 - Đẩy lên `main` là nhân viên dùng ngay. Hỏi chủ dự án trước khi đẩy, và trước khi chạy bất cứ thứ gì ghi vào Sheet thật.
