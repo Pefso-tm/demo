@@ -15,6 +15,7 @@ docs/ (GitHub Pages)  --POST JSON-->  apps-script/Code.gs (Web app)  -->  Google
 - `docs/config.js`: địa chỉ máy chủ và Client ID. Không phải mật khẩu.
 - `docs/sw.js`, `docs/manifest.webmanifest`: để cài app lên điện thoại.
 - `apps-script/Code.gs`: máy chủ. Mọi kiểm tra quyền và tính tiền nằm ở đây.
+- `apps-script/GiaCong.gs`: phần gia công, cùng dự án Apps Script với `Code.gs` và dùng chung hàm đọc, ghi, khóa, nhật ký. `docs/gia-cong.js` là giao diện của phần này.
 - `thu/`: máy chủ giả lập, dữ liệu hư cấu, kiểm thử.
 
 Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ liệu khác khi chủ dự án chưa đồng ý.
@@ -23,7 +24,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 
 1. **Kho này công khai.** Không commit mã file Sheet, dữ liệu khách, giá, mật khẩu, Client secret, `CLAUDE.local.md`, `.clasp.json`. Dữ liệu thử phải là hư cấu.
 2. **Quyền kiểm tra ở máy chủ, theo từng cột.** Ẩn nút ở giao diện là chưa đủ. Cột nào không có trong `COT` thì không gửi về app. Cột nào một vai không được xem thì khai ở `COT_THEO_VAI_TRO`.
-3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO. Đã cho phép từ bản 1.6: số tiền trên đề nghị chi (CEO, Kế toán thấy hết, người khác chỉ thấy khoản mình lập) và tổng lương theo tháng (chỉ CEO, Kế toán). Không đọc tab `Gia_theo_NCC`.
+3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO. Đã cho phép từ bản 1.6: số tiền trên đề nghị chi (CEO, Kế toán thấy hết, người khác chỉ thấy khoản mình lập) và tổng lương theo tháng (chỉ CEO, Kế toán). Từ bản 1.7: tiền gia công từng người, hiện chỉ CEO. Không đọc tab `Gia_theo_NCC`.
 4. **Sales không được gửi báo giá khi CEO chưa duyệt giá.** Sửa báo giá đã duyệt thì phải duyệt lại.
 5. **Tìm cột theo tên ở dòng 1**, không theo vị trí. Không đổi tên, xóa hay chèn cột vào giữa. Cột mới thêm ở cuối, trong `caiDat()`.
 6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master, các cột tiêu đề cam của file kế hoạch sản xuất (`SKU`, `Tiến độ` ở tab `Giao-hang`; từ `Dòng hàng` đến `Năm` ở tab `Ke-hoach`).
@@ -54,6 +55,12 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Chứng từ nằm trong thư mục `CHUNG_TU` trên Drive, quyền `drive.file`, mục lục ở tab `Chung-tu`. Mã file Drive không gửi về app. Bỏ chứng từ thì chuyển sang `99_DA_HUY`, không xóa. Ủy nhiệm chi có số tài khoản nên chỉ CEO, Kế toán xem.
 - Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
 - MISA giữ sổ kế toán chính thức. App chỉ theo dõi công nợ.
+- Gia công que (bản 1.7) hiện chỉ CEO dùng, chặn ở `gcQuyen()`. Mở cho vai khác thì sửa ở đó và viết kiểm thử cho từng vai. Dữ liệu nằm ở file `Pefso_Gia-cong` (`SHEET_GC`), do `caiDatGiaCong()` tạo.
+- File gia công đang dùng (`SHEET_GC_CU`) **chỉ đọc, không bao giờ ghi**. `dongBoHangNgay` đọc lại mỗi tối; file đổi cột hoặc mất nhiều dòng thì giữ số cũ và báo lỗi. Không chép số tài khoản hay giấy tờ từ file đó.
+- Số từ file cũ (`cu`) và số nhập trên app (`app`) không cộng lẫn nhau. Mỗi người một mã `GC-0001`, lấy từ Suppliers.
+- Tháng tính tiền lấy theo cột tháng, không theo ngày. Tháng đã có bảng lương mà người nào trống số tiền thì tạm coi là đã chi tiền mặt, CEO ghi được cách trả thật (`giaiThichGC`).
+- App không khấu trừ thuế gia công. Từ mức `MUC_NHAC_THUE` trở lên thì tô đỏ, nhắc Kế toán kiểm tra.
+- Mây đang giữ là số ước tính theo định mức, chưa dùng để trừ tiền. Chỉ trừ khi CEO duyệt từng trường hợp.
 
 ## Giao diện
 
@@ -79,12 +86,15 @@ Bài `node thu/tien-chi.js` kiểm giao diện bản 1.6: đề nghị chi, nhà
 
 Bài `node thu/phan-khach.js` kiểm giao diện chọn từ danh sách và phân khách (cần playwright cho Node).
 
+Bài `node thu/gia-cong.js` kiểm phần gia công, cả máy chủ và giao diện; thêm `may-chu` để chỉ chạy máy chủ.
+
 Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
 
 ## Đưa lên bản thật
 
 - **Giao diện:** đẩy nhánh `main`, GitHub Pages tự cập nhật từ `docs/` sau 1 đến 3 phút. Khi thêm hoặc đổi tên file, cập nhật danh sách `FILE` và tăng số ở `KHO` trong `docs/sw.js`.
 - **Máy chủ:** đẩy lên GitHub **không** cập nhật Apps Script. Phải đưa `Code.gs` vào dự án Apps Script, rồi Deploy, Manage deployments, sửa bản đang dùng, chọn New version. Không tạo New deployment vì địa chỉ `/exec` sẽ khác.
+- Dự án Apps Script có ba file phải khớp kho: `Code`, `GiaCong`, `appsscript.json`. Sửa file nào thì dán file đó.
 - Tăng `PHIEN_BAN` trong `Code.gs` mỗi lần sửa. Mở địa chỉ `/exec` để xem phiên bản đang chạy.
 - Bản có cột hoặc tab mới: dán `Code.gs`, chạy `caiDat` trước, rồi mới Deploy New version. Làm ngược thì app báo thiếu cột.
 - Đưa máy chủ lên trước, giao diện sau, để giao diện mới không gọi chức năng chưa có.
