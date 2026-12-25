@@ -114,3 +114,14 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 @media(max-width:760px){.chidon .onut{flex:1 1 auto}}
 /* Menu 6 mục của CEO trên điện thoại nhỏ */
 @media(max-width:400px){.ben a:first-of-type:nth-last-of-type(6),.ben a:first-of-type:nth-last-of-type(6)~a{flex:1 1 auto;min-width:0;padding-left:0;padding-right:0;font-size:10.5px;letter-spacing:-.02em}}
+/* gia công */
+.chuyen{display:inline-flex;background:#e9eeeb;border-radius:12px;padding:4px;margin-bottom:14px;max-width:100%}.chuyen button{border:0;background:none;border-radius:9px;min-height:44px;padding:6px 16px;font-weight:600;cursor:pointer;color:var(--mo)}.chuyen button[aria-pressed=true]{background:#fff;color:var(--la);box-shadow:0 1px 3px #12352e26}
+.o.gco{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.o.gco strong{font-size:22px}
+.cuonngang{overflow-x:auto;padding:6px 14px}.gc th,.gc td{white-space:nowrap}.gc tbody tr:last-child td{border-bottom:0}.gc td small{display:block;color:var(--mo)}
+.gcl{display:flex;justify-content:space-between;gap:14px;padding:14px 18px}.gcl small{display:block}.gcl .phai{display:grid;gap:8px;justify-items:end;align-content:start;flex:none;font-variant-numeric:tabular-nums}.dahuy>div{opacity:.6}
+.gclech{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:0 18px 14px;font-size:14.5px}.gclech span{overflow-wrap:anywhere}.tren{margin-top:24px}
+#gctl{display:inline;padding:0;margin:0}.onchon{display:flex;width:100%;margin-top:5px;justify-content:flex-start;font-size:16px;font-weight:400;color:var(--la);text-align:left}
+@media(max-width:700px){.o.gco{grid-template-columns:1fr 1fr}.o.gco strong{font-size:18px;overflow-wrap:anywhere}.chuyen{display:flex}.chuyen button{flex:1;padding:6px 8px}}
+#gcgiu{margin:14px 0 0}#gctinh{margin:14px 0 0}
+@media(max-width:700px){.cuonngang{padding:4px 8px}.gc{font-size:14px}.gc th{font-size:13px}.gc th,.gc td{padding:9px 5px}}
+@media(max-width:760px){.ben.nhieu a{font-size:10.5px;letter-spacing:-.02em;padding-left:1px;padding-right:1px;min-width:0}}

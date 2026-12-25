@@ -2,8 +2,9 @@
  * PEFSO App: phần máy chủ. Chạy trong Google Apps Script, đọc và ghi vào các file Google Sheet gốc.
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
+ * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong().
  */
-var PHIEN_BAN = '1.6.2';
+var PHIEN_BAN = '1.7.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -55,7 +56,9 @@ var BANG = {
   chungTu: { file: 'SHEET_GD', tab: 'Chung-tu' },
   nguoiDung: { file: 'SHEET_CH', tab: 'Nguoi_dung' },
   congTy: { file: 'SHEET_CH', tab: 'Cong_ty' },
-  nhatKy: { file: 'SHEET_CH', tab: 'Nhat_ky' }
+  nhatKy: { file: 'SHEET_CH', tab: 'Nhat_ky' },
+  gcSoCu: { file: 'SHEET_GC', tab: 'So-cu' }, gcBangCu: { file: 'SHEET_GC', tab: 'Bang-cu' }, gcLuot: { file: 'SHEET_GC', tab: 'Luot' }, gcKhoan: { file: 'SHEET_GC', tab: 'Khoan-khac' }, gcChot: { file: 'SHEET_GC', tab: 'Bang-thang' },
+  gcGiaiThich: { file: 'SHEET_GC', tab: 'Giai-thich' }, gcThayDoi: { file: 'SHEET_GC', tab: 'Thay-doi' }, gcDongBo: { file: 'SHEET_GC', tab: 'Dong-bo' }, gcThietLap: { file: 'SHEET_GC', tab: 'Thiet-lap' }
 };
 // Cột được gửi về app. Cột không có ở đây thì không vai trò nào nhận được qua app.
 var COT = {
@@ -81,7 +84,17 @@ var COT = {
   chiTien: ['Số phiếu', 'Ngày trả', 'Số đề nghị', 'Số tiền trả', 'Phí ngân hàng (VND)', 'Tiền tệ', 'Tỷ giá', 'Thành tiền VND', 'Cách trả', 'Trả từ', 'Mã TK nhận', 'Số chứng từ', 'Ghi chú', 'Ngày hủy', 'Người hủy', 'Lý do hủy', 'Ngày tạo', 'Người tạo'],
   coDinh: ['Mã', 'Tên khoản', 'Loại chi', 'Mã NCC', 'Người nhận', 'Cách trả', 'Số tiền', 'Tiền tệ', 'Ngày trả', 'Từ kỳ', 'Đến kỳ', 'Trạng thái', 'Người duyệt', 'Ngày duyệt', 'Người sửa'],
   // Mã file Drive không gửi về app: taiChi() chọn từng cột.
-  chungTu: ['Mã CT', 'Nhóm', 'Loại', 'Số đề nghị', 'Số phiếu', 'Mã NCC', 'Tên file', 'Mã file', 'Người tải', 'Ngày tải', 'Ngày hủy', 'Người hủy', 'Lý do hủy']
+  chungTu: ['Mã CT', 'Nhóm', 'Loại', 'Số đề nghị', 'Số phiếu', 'Mã NCC', 'Tên file', 'Mã file', 'Người tải', 'Ngày tải', 'Ngày hủy', 'Người hủy', 'Lý do hủy'],
+  // Gia công, xem GiaCong.gs. So-cu và Bang-cu là bản chép, bị thay toàn bộ mỗi lần cập nhật: không sửa tay.
+  gcSoCu: ['Dòng', 'Tháng', 'Ngày', 'Mã GC', 'PO', 'Lô', 'Mây giao (kg)', 'Dây giao (cuộn)', 'Bó mang về', 'Bó lỗi', 'Bó thiếu', 'Bó thừa', 'Đơn giá', 'Thành tiền file cũ', 'Ghi chú'],
+  gcBangCu: ['Tháng', 'Mã GC', 'Tiền bó', 'Tiền công thời vụ', 'Tiền bê tông', 'Nợ tháng trước', 'Thực lĩnh', 'Bê tông theo sổ', 'Tiền mặt'],
+  gcLuot: ['Số phiếu', 'Ngày', 'Mã GC', 'PO', 'Lô', 'Mây giao (kg)', 'Dây giao (cuộn)', 'Bó mang về', 'Bó lỗi', 'Phế phẩm (kg)', 'Mây trả lại (kg)', 'Đơn giá', 'Thành tiền', 'Ghi chú', 'Ngày tạo', 'Người tạo', 'Ngày hủy', 'Người hủy', 'Lý do hủy'],
+  gcKhoan: ['Số', 'Tháng', 'Mã GC', 'Loại', 'Số tiền', 'Ghi chú', 'Ngày tạo', 'Người tạo', 'Ngày hủy', 'Người hủy'],
+  gcChot: ['Khóa', 'Nguồn', 'Tháng', 'Mã GC', 'Bó đạt', 'Tiền bó', 'Khoản khác', 'Thực lĩnh', 'Ngày chốt', 'Người chốt'],
+  gcGiaiThich: ['Khóa', 'Tháng', 'Mã GC', 'Lệch', 'Giải thích', 'Người ghi', 'Ngày ghi'],
+  gcThayDoi: ['Lúc', 'Loại', 'Tháng', 'Ngày', 'Mã GC', 'Trước', 'Sau', 'Dòng'],
+  gcDongBo: ['Lúc', 'Kết quả', 'Số dòng', 'Thêm', 'Sửa', 'Bỏ', 'Nhập muộn', 'Ghi chú'],
+  gcThietLap: ['Muc', 'Gia_tri']
 };
 var COT_THEO_VAI_TRO = {
   SANXUAT: {
@@ -102,6 +115,7 @@ function doPost(e) {
     if (y.action === 'dangNhap') return traLoi({ ok: true, data: dangNhap(y.credential) });
     var nguoi = nguoiTuPhien(y.token, y.vaiThu);
     var ham = Object.prototype.hasOwnProperty.call(HANH_DONG, y.action) ? HANH_DONG[y.action] : null;
+    if (!ham && typeof HANH_DONG_GC !== 'undefined' && Object.prototype.hasOwnProperty.call(HANH_DONG_GC, y.action)) ham = HANH_DONG_GC[y.action]; // GiaCong.gs
     if (!ham) throw loi('KHONG_HO_TRO', 'Máy chủ chưa có chức năng "' + y.action + '". Cần triển khai lại bản Code.gs mới nhất.');
     if (nguoi.vaiTro === 'SALES') chanKhachNguoiKhac(nguoi, y.action, y.data || {});
     return traLoi({ ok: true, data: ham(nguoi, y.data || {}) });
@@ -266,6 +280,7 @@ function taiDuLieu(nguoi) {
   var phieu = docBang('thuTien').dong, theo = {}; if (nguoi.vaiTro === 'SALES') phieu = phieu.filter(function (p) { return cuaMinh(donToi, p['Số đơn']); }); phieu.forEach(function (p) { (theo[p['Số đơn']] = theo[p['Số đơn']] || []).push(p); });
   kq.thuTien = cotDuocXem(nguoi, 'thuTien').length ? phieu.map(function (o) { return locDong(nguoi, 'thuTien', o); }) : [];
   kq.thu = {}; don.forEach(function (o) { if (o['Trạng thái'] !== 'Báo giá' && !o['Ngày hủy']) kq.thu[o['Số']] = locThu(nguoi, tinhThu(o, theo[o['Số']] || [])); });
+  if (typeof gcBat === 'function' && gcBat(nguoi)) kq.giaCong = true;
   var c = taiChi(nguoi); Object.keys(c).forEach(function (t) { kq[t] = c[t]; });
   return kq;
 }
