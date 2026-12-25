@@ -119,6 +119,7 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 .o.gco{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.o.gco strong{font-size:22px}
 .cuonngang{overflow-x:auto;padding:6px 14px}.gc th,.gc td{white-space:nowrap}.gc tbody tr:last-child td{border-bottom:0}.gc td small{display:block;color:var(--mo)}
 .gcl{display:flex;justify-content:space-between;gap:14px;padding:14px 18px}.gcl small{display:block}.gcl .phai{display:grid;gap:8px;justify-items:end;align-content:start;flex:none;font-variant-numeric:tabular-nums}.dahuy>div{opacity:.6}
+.gck{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;min-height:44px;cursor:pointer}.gck input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0 0;accent-color:#f79733}.gck>span{flex:1;min-width:0;overflow-wrap:anywhere}.gck small{display:block}.gck.tat{cursor:default}.gck.tat b{opacity:.6}
 .gclech{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:0 18px 14px;font-size:14.5px}.gclech span{overflow-wrap:anywhere}.tren{margin-top:24px}
 #gctl{display:inline;padding:0;margin:0}.onchon{display:flex;width:100%;margin-top:5px;justify-content:flex-start;font-size:16px;font-weight:400;color:var(--la);text-align:left}
 @media(max-width:700px){.o.gco{grid-template-columns:1fr 1fr}.o.gco strong{font-size:18px;overflow-wrap:anywhere}.chuyen{display:flex}.chuyen button{flex:1;padding:6px 8px}}

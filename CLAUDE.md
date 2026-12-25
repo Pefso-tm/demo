@@ -50,7 +50,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Mỗi Sales chỉ nhận khách có `Nguoi_phu_trach` là email mình, cùng đơn, đợt giao, phiếu thu của khách đó. `chanKhachNguoiKhac()` chạy trong `doPost` trước mọi hành động của Sales và mặc định coi `ma` là số đơn; `taiDuLieu` lọc cùng quy tắc. Hành động hay bảng dữ liệu mới phải qua hai chỗ này. Câu báo lỗi cho Sales không được lộ tên, mã khách của người khác. Chỉ CEO giao khách (`giaoKhach`).
 - Tiền chi: tab `De-nghi-chi`, `De-nghi-chi-don`, `Chi-tien`, `Chi-co-dinh`, `Chung-tu` của file Giao dịch. Chỉ CEO duyệt; sửa khoản đã duyệt thì duyệt lại; Kế toán ghi đã trả, không vượt số đã duyệt. App không chuyển tiền. "Đã trả" và "còn phải trả" là số tính ra (`tinhChi()`), không lưu.
 - Nhà cung cấp và tài khoản nhận tiền: file Suppliers, tab `Nha_cung_cap` và `Tai_khoan_NCC`. Mới thêm thì chờ CEO duyệt mới dùng được; cột `Duyet` trống là chờ duyệt. Người gia công nhận lương tháng có loại `Nhân công`, mã `GC-0001` (GC-0001 là G1 của file gia công); các loại khác mã `NCC-0001`. Đổi tài khoản là thêm dòng mới, số cũ vẫn dùng tới khi CEO duyệt. Chỉ CEO xóa (`xoaNCC`): ghi `Trang_thai` là `Đã xóa`, không xóa dòng; còn khoản chi chưa xong hoặc chi cố định đang chạy thì không cho xóa.
-- Số tài khoản đầy đủ chỉ đi qua `xemTaiKhoan`: CEO, hoặc Kế toán khi khoản chuyển khoản đã duyệt và chưa trả xong; mỗi lần xem ghi nhật ký. Mọi chỗ khác, kể cả nhật ký và câu báo lỗi, chỉ có 4 số cuối. Giấy tờ cá nhân không đưa vào app.
+- Số tài khoản đầy đủ chỉ đi qua `xemTaiKhoan` và `xuatCKGC` (file chuyển khoản gia công, chỉ CEO). `xemTaiKhoan`: CEO, hoặc Kế toán khi khoản chuyển khoản đã duyệt và chưa trả xong; mỗi lần xem ghi nhật ký. Mọi chỗ khác, kể cả nhật ký và câu báo lỗi, chỉ có 4 số cuối. Giấy tờ cá nhân không đưa vào app.
 - Hành động về tiền chi dùng khóa `so`, `ncc`, `cd`, `ct`, không dùng `ma` (`ma` là số đơn). Ghi xong trả về `goi: taiChi(nguoi)`, app thay cả phần tiền chi.
 - Chứng từ nằm trong thư mục `CHUNG_TU` trên Drive, quyền `drive.file`, mục lục ở tab `Chung-tu`. Mã file Drive không gửi về app. Bỏ chứng từ thì chuyển sang `99_DA_HUY`, không xóa. Ủy nhiệm chi có số tài khoản nên chỉ CEO, Kế toán xem.
 - Tiền USD, EUR, VND. Ngày theo giờ `Asia/Ho_Chi_Minh`.
@@ -60,6 +60,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Số từ file cũ (`cu`) và số nhập trên app (`app`) không cộng lẫn nhau. Mỗi người một mã `GC-0001`, lấy từ Suppliers.
 - Tháng tính tiền lấy theo cột tháng, không theo ngày. Tháng đã có bảng lương mà người nào trống số tiền thì tạm coi là đã chi tiền mặt, CEO ghi được cách trả thật (`giaiThichGC`).
 - App không khấu trừ thuế gia công. Từ mức `MUC_NHAC_THUE` trở lên thì tô đỏ, nhắc Kế toán kiểm tra.
+- File chuyển khoản theo lô (`xuatCKGC`, bản 1.7.1) chỉ cho tháng đã chốt và tài khoản đã duyệt. Mỗi lần xuất ghi tab `Xuat-CK`; xuất lại phải xác nhận, vì có thể trả hai lần. App không chuyển tiền. File Excel tạo ngay trên máy người dùng bằng `docs/sacombank.js`, theo mẫu trống của ngân hàng ở `docs/sacombank-mau.js`: không đưa file lương thật vào kho.
 - Mây đang giữ là số ước tính theo định mức, chưa dùng để trừ tiền. Chỉ trừ khi CEO duyệt từng trường hợp.
 
 ## Giao diện

@@ -22,7 +22,7 @@ window.PEFSO_GIA_CONG = function (U) {
     var p = U.duong(); trang = p[1]; ma = p[2];
     if (!U.coGC()) return U.di('');
     if (trang === 'moi') nguon = 'app';
-    tai(m, { t: function () { trangThang(m, ma); }, ng: function () { trangNguoi(m, ma); }, moi: function () { trangNhap(m); }, thaydoi: function () { trangThayDoi(m); } }[trang] || function () { tongQuan(m); });
+    tai(m, { t: function () { trangThang(m, ma); }, ck: function () { trangCK(m, ma); }, ng: function () { trangNguoi(m, ma); }, moi: function () { trangNhap(m); }, thaydoi: function () { trangThayDoi(m); } }[trang] || function () { tongQuan(m); });
   }
 
   /* ----- Trang chính ----- */
@@ -59,7 +59,7 @@ window.PEFSO_GIA_CONG = function (U) {
     if (!/^\d{4}-\d\d$/.test(t || '')) return U.khongThay(m, 'giacong');
     var r = G.thang.filter(function (x) { return x.t === t; })[0]; if (!r) { m.innerHTML = dau(thang(t)) + '<p class="trong">Tháng này chưa có số liệu.</p>'; return; }
     var dang = t >= G.homNay.slice(0, 7);
-    m.innerHTML = dau(thang(t), (r.chot ? '<button class="nut" id="gcmo">Mở lại tháng</button>' : '<button class="nut chinh" id="gcchot">Chốt thử tháng này</button>')) + '<p>' + nhanThang(r) + '</p>' +
+    m.innerHTML = dau(thang(t), (r.chot ? '<button class="nut" id="gcmo">Mở lại tháng</button><a class="nut chinh" href="#/giacong/ck/' + t + '">Xuất file Sacombank</a>' : '<button class="nut chinh" id="gcchot">Chốt thử tháng này</button>')) + '<p>' + nhanThang(r) + '</p>' +
       (r.chot ? '<div class="bao nhe">Đã chốt ' + ngay(r.chot.ngay) + ', tổng ' + dong(r.chot.tong) + '.' + (r.chot.khac.length ? ' Sau khi chốt, số của ' + r.chot.khac.length + ' người đã đổi: ' + r.chot.khac.map(function (x) { return h(ten(x.ma)) + ' từ ' + dong(x.truoc) + ' thành ' + dong(x.sau); }).join('; ') + '.' : '') + '</div>' : '') +
       '<div class="the"><dl><dt>Bó mang về</dt><dd>' + so(r.ve) + '</dd><dt>Bó lỗi</dt><dd>' + so(r.loi) + ' (' + pt(r.loi, r.ve) + ')</dd><dt>Mây giao</dt><dd>' + so(r.kg, 1) + ' kg</dd><dt>App tính</dt><dd><b>' + dong(r.tong) + '</b></dd>' + (r.coBang ? '<dt>Bảng lương trong file</dt><dd>' + dong(r.cu) + '</dd>' + (r.tienMat ? '<dt>Tạm coi đã chi tiền mặt</dt><dd>' + dong(r.tienMat) + '</dd>' : '') : '') + '</dl></div>' +
       (r.thue ? '<div class="bao">' + r.thue + ' người từ ' + so(G.thietLap.MUC_NHAC_THUE) + ' đ trở lên trong tháng. Kế toán cần kiểm tra lại quy định thuế trước khi trả.</div>' : '') +
@@ -68,6 +68,34 @@ window.PEFSO_GIA_CONG = function (U) {
     if ($('#gcchot')) $('#gcchot').onclick = function () { U.nhapNhanh('Chốt thử ' + thang(t).toLowerCase(), '<p>Lưu lại số của ' + r.dong.length + ' dòng, tổng <b>' + dong(r.tong) + '</b>. Nếu sau đó có ai sửa số cũ, app sẽ báo.</p><p class="dem">' + (dang ? 'Tháng này chưa hết. ' : '') + 'Đây là chốt thử: không tạo đề nghị chi, không trả tiền.</p>', null, function (nut, f, xong, hong) { U.luu(nut, 'chotThangGC', { nguon: nguon, thang: t, tong: r.tong }, function () { xong(); U.bao('Đã chốt thử.'); veLai(); }, hong); }, null, 'Chốt thử'); };
     if ($('#gcmo')) $('#gcmo').onclick = function () { U.nhapNhanh('Mở lại ' + thang(t).toLowerCase(), truong('lyDo', 'Lý do (bắt buộc)', '', 'dai'), null, function (nut, f, xong, hong) { U.luu(nut, 'moThangGC', { nguon: nguon, thang: t, lyDo: U.layGiaTri(f).lyDo }, function () { xong(); U.bao('Đã mở lại.'); veLai(); }, hong); }, null, 'Mở lại'); };
     if ($('#gckhoan')) $('#gckhoan').onclick = function () { themKhoan('', t); };
+  }
+  /* ----- Danh sách chuyển khoản theo lô của tháng đã chốt ----- */
+  function trangCK(m, t) {
+    if (!/^\d{4}-\d\d$/.test(t || '')) return U.khongThay(m, 'giacong');
+    var S = window.PEFSO_SACOMBANK, tua = 'Chuyển khoản ' + thang(t).toLowerCase(), o = location.hash, file = null, tenFile = 'Pefso_CK_gia_cong_' + t.slice(5) + '.' + t.slice(0, 4) + '.xlsx';
+    m.innerHTML = dau(tua) + '<p class="trong">Đang tải…</p>';
+    Promise.all([U.goi('xemCKGC', { nguon: nguon, thang: t }), S.nap()]).then(function (kq) { if (location.hash === o) hien(kq[0].ds); }, function (e) { if (location.hash !== o) return; if (e.ma) U.xuLyLoi(e); if ($('#chinh')) $('#chinh').innerHTML = dau(tua) + '<div class="bao">' + h(e.message) + '</div>'; });
+    function hien(ds) {
+      ds.forEach(function (x) { if (!x.khong && !S.nganHang(x.tk.nganHang)) x.khong = 'Mẫu Sacombank không có ngân hàng ' + x.tk.nganHang; });
+      m = $('#chinh'); m.innerHTML = dau(tua) + '<p class="dem">File theo đúng mẫu chi lương hàng loạt của Sacombank, Kế toán tải thẳng lên ngân hàng. App không chuyển tiền và không biết khoản nào đã trả ngoài app: chỉ chọn người chưa được trả.</p>' +
+        '<ul class="ds">' + ds.map(function (x, i) { return '<li><label class="gck' + (x.khong ? ' tat' : '') + '"><input type="checkbox" data-i="' + i + '"' + (x.khong ? ' disabled' : x.nhac.length ? '' : ' checked') + '><span><b>' + h(x.ten) + '</b><small>' + h(x.ma) + (x.tk ? ', ' + h(x.tk.nganHang) + ' •••• ' + h(x.tk.duoi) + (S.boDau(x.tk.chu).toUpperCase() !== S.boDau(x.ten).toUpperCase() ? ', người nhận ' + h(x.tk.chu) : '') : '') + '</small>' + (x.khong ? nhan('huy', x.khong) : x.nhac.map(function (c) { return nhan('lam', c); }).join(' ')) + (x.da.length ? '<small>Đã xuất ' + x.da.map(function (y) { return dong(y.tien) + ' lúc ' + luc(y.luc); }).join('; ') + '</small>' : '') + (x.giai ? '<small>Ghi chú: ' + h(x.giai) + '</small>' : '') + '</span><b class="phai' + (x.thue ? ' tre' : '') + '">' + dong(x.tien) + '</b></label></li>'; }).join('') + '</ul>' +
+        (ds.some(function (x) { return x.thue; }) ? '<div class="bao">Người có số tiền màu đỏ: Kế toán kiểm tra lại quy định thuế trước khi trả.</div>' : '') +
+        '<div class="the"><p id="gcktong" aria-live="polite"></p>' + truong('dienGiai', 'Diễn giải, không dấu', 'Pefso TT luong thang ' + t.slice(5) + '.' + t.slice(0, 4), 'text', 'maxlength="105"') + '<div class="cuoi"><button class="nut chinh" id="gckxuat">Tải file Excel</button><button class="nut" id="gckgui" hidden>Gửi file</button></div><p class="dem">File có đủ số tài khoản: chỉ gửi cho Kế toán, dùng xong thì xóa.</p></div>';
+      function chon() { return $$('[data-i]').filter(function (c) { return c.checked; }).map(function (c) { return ds[c.dataset.i]; }); }
+      function tong() { var c = chon(), t_ = 0; c.forEach(function (x) { t_ += x.tien; }); $('#gcktong').innerHTML = 'Đã chọn <b>' + c.length + '</b> người, tổng <b>' + dong(t_) + '</b>. Không chọn ' + (ds.length - c.length) + ' người.'; $('#gckxuat').disabled = !c.length; $('#gckgui').hidden = true; file = null; }
+      tong(); $$('[data-i]').forEach(function (c) { c.onchange = tong; });
+      function xuat(lai) {
+        var c = chon(), dg = S.boDau($('[name=dienGiai]').value), nut = $('#gckxuat'); if (!dg) return U.bao('Hãy ghi diễn giải.', true);
+        U.luu(nut, 'xuatCKGC', { nguon: nguon, thang: t, lai: lai, chon: c.map(function (x) { return { ma: x.ma, tk: x.tk.ma, tien: x.tien }; }) }, function (r) {
+          nut.disabled = false; nut.textContent = 'Tải file Excel'; c.forEach(function (x) { x.da.push({ luc: '', tien: x.tien }); });
+          var f; try { f = S.tao(r.ds, dg); } catch (e) { return U.bao(e.message, true); }
+          U.taiFile(tenFile, f).then(function () { U.bao('Đã tạo file: ' + r.ds.length + ' người, ' + dong(r.tong) + '.'); }, function (e) { U.bao(e.message || 'Chưa tải được file.', true); });
+          try { file = new File([f], tenFile, { type: f.type }); $('#gckgui').hidden = !(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { /* máy không hỗ trợ gửi file */ }
+        }, function (e) { if (e.ma === 'DA_XUAT') U.hoi(e.message + ' Xuất lại có thể trả tiền hai lần. Vẫn xuất?', 'Vẫn xuất', function () { xuat(true); }); else U.xuLyLoi(e); });
+      }
+      $('#gckxuat').onclick = function () { xuat(false); };
+      $('#gckgui').onclick = function () { navigator.share({ files: [file], title: tenFile }).catch(function (e) { if (e.name !== 'AbortError') U.bao('Máy này chưa gửi thẳng được. Hãy tải file rồi gửi.', true); }); };
+    }
   }
   function cacNguoi() { return G.duocChon.map(function (k) { return [k, G.ten[k] + ', ' + k]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'vi'); }); }
   function themKhoan(ma, t) {

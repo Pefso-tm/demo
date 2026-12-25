@@ -7,8 +7,8 @@
  *   app  số nhập trên app (tab Luot, Khoan-khac).
  * Hiện chỉ CEO dùng. Mở cho vai khác thì sửa gcQuyen() và viết kiểm thử cho từng vai.
  */
-var HANH_DONG_GC = { taiGiaCong: taiGiaCong, luotGiaCong: luotGiaCong, dongBoGC: dongBoGC, luuLuotGC: luuLuotGC, huyLuotGC: huyLuotGC, luuKhoanGC: luuKhoanGC, huyKhoanGC: huyKhoanGC, chotThangGC: chotThangGC, moThangGC: moThangGC, giaiThichGC: giaiThichGC, thietLapGC: thietLapGC };
-var GC_TAB = ['gcSoCu', 'gcBangCu', 'gcLuot', 'gcKhoan', 'gcChot', 'gcGiaiThich', 'gcThayDoi', 'gcDongBo', 'gcThietLap'];
+var HANH_DONG_GC = { taiGiaCong: taiGiaCong, luotGiaCong: luotGiaCong, dongBoGC: dongBoGC, luuLuotGC: luuLuotGC, huyLuotGC: huyLuotGC, luuKhoanGC: luuKhoanGC, huyKhoanGC: huyKhoanGC, chotThangGC: chotThangGC, moThangGC: moThangGC, giaiThichGC: giaiThichGC, xemCKGC: xemCKGC, xuatCKGC: xuatCKGC, thietLapGC: thietLapGC };
+var GC_TAB = ['gcSoCu', 'gcBangCu', 'gcLuot', 'gcKhoan', 'gcChot', 'gcGiaiThich', 'gcThayDoi', 'gcDongBo', 'gcThietLap', 'gcXuat'];
 // Mức mặc định, CEO sửa được trên app. Định mức là số tạm tính, chưa cân mẫu.
 var GC_THIET_LAP = { DON_GIA: 100, DINH_MUC_G: 3.9, MUC_NHAC_THUE: 5000000 };
 var GC_LOAI_KHOAN = ['Công thời vụ', 'Việc khác', 'Cộng thêm', 'Trừ'];
@@ -246,6 +246,44 @@ function moThangGC(nguoi, d) {
 function giaiThichGC(nguoi, d) {
   gcQuyen(nguoi); var t = kiemKy(d.thang, 'Tháng'), ma = cau(d.nguoi, 20), y = canLyDo(d.chu, 'chênh lệch'), k = t + '|' + ma;
   return khoa(function () { var x = (gcBangThang('cu', gcLuot('cu'), gcThietLap())[t] || {})[ma]; if (!x || !(x.lech || x.tam)) throw loi('KHONG_THAY', 'Người này không có chỗ cần giải thích trong tháng.'); var so_ = x.lech || x.tong; var b = docBang('gcGiaiThich'), cu = b.dong.filter(function (g) { return g['Khóa'] === k; })[0], g = { 'Khóa': k, 'Tháng': chu(t), 'Mã GC': ma, 'Lệch': so_, 'Giải thích': chu(y), 'Người ghi': chu(nguoi.email), 'Ngày ghi': chu(homNay()) }; if (cu) ghiO(b, cu._hang, g); else themDong(b, g); ghiNhatKy(nguoi, 'Giải thích lệch gia công', k, so_, y); return {}; });
+}
+/* ---------- Danh sách chuyển khoản theo lô, chỉ cho tháng đã chốt ----------
+ * App không chuyển tiền. Số tài khoản đầy đủ chỉ đi qua xuatCKGC(), chỉ của người được chọn, và mỗi lần đều ghi lại ở tab Xuat-CK và nhật ký. */
+function gcDanhSachCK(nguon, t) {
+  var c0 = {}, chot = docBang('gcChot').dong.filter(function (c) { return c['Nguồn'] === nguon && c['Tháng'] === t; }); if (!chot.length) throw loi('CHUA_CHOT', 'Tháng này chưa chốt. Chốt xong mới xuất được danh sách chuyển khoản.');
+  var bang = gcBangThang(nguon, gcLuot(nguon).filter(function (x) { return !x.huy; }), gcThietLap())[t] || {}; chot.forEach(function (c) { c0[c['Mã GC']] = gcSo(c['Thực lĩnh']); });
+  if (Object.keys(c0).concat(Object.keys(bang)).some(function (m) { return (c0[m] || 0) !== (bang[m] ? bang[m].tong : 0); })) throw loi('CHOT_CU', 'Số liệu đã đổi sau khi chốt. Hãy mở lại tháng, kiểm tra rồi chốt lại trước khi xuất.');
+  var ng = {}, tk = docBang('taiKhoan').dong, giai = {}, da = {}; gcNguoi().forEach(function (x) { ng[x.Ma_NCC] = x; });
+  docBang('gcGiaiThich').dong.forEach(function (g) { if (g['Tháng'] === t) giai[g['Mã GC']] = { chu: String(g['Giải thích']), lech: gcSo(g['Lệch']) }; });
+  docBang('gcXuat').dong.forEach(function (x) { if (x['Nguồn'] === nguon && x['Tháng'] === t) (da[x['Mã GC']] = da[x['Mã GC']] || []).push({ luc: String(x['Lúc xuất']), tien: gcSo(x['Số tiền']) }); });
+  return Object.keys(c0).filter(function (m) { return c0[m] > 0; }).sort().map(function (m) {
+    var x = bang[m], n = ng[m], a = tkCua(tk, m, 'Đang dùng'), cho = tkCua(tk, m, 'Chờ duyệt'), g = giai[m], r = { ma: m, ten: n ? n.Ten_cong_ty : m, tien: c0[m], da: da[m] || [], khong: '', nhac: [] };
+    if (!n) r.khong = 'Dòng này không có mã người trong App'; else if (!nccDuyet(n)) r.khong = 'Người này chưa được duyệt hoặc đã ngừng'; else if (!a) r.khong = cho ? 'Tài khoản đang chờ CEO duyệt' : 'Chưa có số tài khoản';
+    if (a) { r.tk = { ma: a.Ma_TK, nganHang: a.Ngan_hang, duoi: String(a.So_tai_khoan).slice(-4), chu: a.Chu_tai_khoan }; r.so_ = a; if (cho) r.nhac.push('Có tài khoản mới đang chờ duyệt'); }
+    if (r.da.length) r.nhac.push('Đã xuất file trước đó'); if (x.thue) r.thue = true;
+    if (g && g.lech === (x.lech || x.tong)) r.giai = g.chu;
+    if (x.lech && !r.giai) r.nhac.push('Đang lệch với bảng lương, chưa ghi lý do');
+    if (x.tam ? !r.giai || /tiền mặt/i.test(r.giai) : x.tm) r.nhac.push(x.tm);
+    return r;
+  });
+}
+function xemCKGC(nguoi, d) { gcQuyen(nguoi); return { ds: gcDanhSachCK(gcNguon(d.nguon), kiemKy(d.thang, 'Tháng')).map(function (r) { delete r.so_; return r; }) }; }
+function xuatCKGC(nguoi, d) {
+  gcQuyen(nguoi); var nguon = gcNguon(d.nguon), t = kiemKy(d.thang, 'Tháng'), chon = Array.isArray(d.chon) ? d.chon : []; if (!chon.length) throw loi('DU_LIEU', 'Chưa chọn người nào.');
+  return khoa(function () {
+    var ds = {}, co = {}, tong = 0; gcDanhSachCK(nguon, t).forEach(function (r) { ds[r.ma] = r; });
+    var ra = chon.map(function (c) {
+      var r = cuaMinh(ds, c && c.ma) ? ds[c.ma] : null; if (!r || co[r.ma]) throw loi('DU_LIEU', 'Danh sách người không đúng. Hãy tải lại trang.'); co[r.ma] = true;
+      if (r.khong) throw loi('KHONG_XUAT', r.ten + ': ' + r.khong + '.');
+      if (r.tien !== c.tien || r.tk.ma !== c.tk) throw loi('DA_DOI', 'Số tiền hoặc tài khoản của ' + r.ten + ' vừa thay đổi. Hãy tải lại rồi kiểm tra.'); // người xuất phải thấy đúng cái đang xuất
+      if (r.da.length && !d.lai) throw loi('DA_XUAT', r.ten + ' đã có trong file xuất trước đó.');
+      tong += r.tien; return { ma: r.ma, ten: String(r.so_.Chu_tai_khoan), stk: String(r.so_.So_tai_khoan), nganHang: r.tk.nganHang, tien: r.tien, tk: r.tk.ma };
+    });
+    var b = docBang('gcXuat'), luc = Utilities.formatDate(new Date(), MUI_GIO, 'yyyy-MM-dd HH:mm:ss'), h = b.s.getLastRow() + 1; duCho(b.s, h, ra.length);
+    b.s.getRange(h, 1, ra.length, b.cot.length).setValues(ra.map(function (x) { var o = { 'Khóa': [nguon, t, x.ma].join('|'), 'Nguồn': nguon, 'Tháng': chu(t), 'Mã GC': x.ma, 'Số tiền': x.tien, 'Mã TK': x.tk, 'Lúc xuất': chu(luc), 'Người xuất': chu(nguoi.email) }; return b.cot.map(function (c) { return o[c] === undefined ? '' : o[c]; }); }));
+    ghiNhatKy(nguoi, 'Xuất danh sách chuyển khoản gia công', nguon + ' ' + t, '', ra.length + ' người, ' + tong + ': ' + ra.map(function (x) { return x.ma + ' ' + x.tk; }).join(', '));
+    return { ds: ra.map(function (x) { return { ma: x.ma, ten: x.ten, stk: x.stk, nganHang: x.nganHang, tien: x.tien }; }), tong: tong };
+  });
 }
 function thietLapGC(nguoi, d) {
   gcQuyen(nguoi); var g = {}; [['DON_GIA', 'Đơn giá', 1, 10000], ['DINH_MUC_G', 'Định mức', 1, 20], ['MUC_NHAC_THUE', 'Mức nhắc thuế', 1000, 1e9]].forEach(function (c) { var n = so(d[c[0]], c[1], c[2]); if (n > c[3]) throw loi('DU_LIEU', c[1] + ' không đúng.'); g[c[0]] = n; });

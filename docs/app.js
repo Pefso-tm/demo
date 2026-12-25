@@ -92,7 +92,7 @@
   }
 
   /* Trang Gia công nằm ở gia-cong.js, dùng chung các hàm của file này. */
-  var GC = window.PEFSO_GIA_CONG({ h: h, $: $, $$: $$, tim: tim, so: so, tien: tien, ngay: ngay, cachNgay: cachNgay, luaChon: luaChon, bao: bao, goi: goi, luu: luu, xuLyLoi: xuLyLoi, hoi: hoi, dau: dau, khongThay: khongThay, duong: duong, di: di, hopChon: hopChon, truong: truong, truongChon: truongChon, layGiaTri: layGiaTri, theoDoi: theoDoi, nhapNhanh: nhapNhanh, coGC: function () { return !!(D && D.giaCong); } });
+  var GC = window.PEFSO_GIA_CONG({ taiFile: function (ten, f) { return Promise.resolve(window.PEFSO_TAI_FILE ? window.PEFSO_TAI_FILE(ten, f) : taiFile(ten, f)); }, h: h, $: $, $$: $$, tim: tim, so: so, tien: tien, ngay: ngay, cachNgay: cachNgay, luaChon: luaChon, bao: bao, goi: goi, luu: luu, xuLyLoi: xuLyLoi, hoi: hoi, dau: dau, khongThay: khongThay, duong: duong, di: di, hopChon: hopChon, truong: truong, truongChon: truongChon, layGiaTri: layGiaTri, theoDoi: theoDoi, nhapNhanh: nhapNhanh, coGC: function () { return !!(D && D.giaCong); } });
 
   /* ----- Khung và điều hướng ----- */
   var MUC = [['', 'Tổng quan', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'], ['don', 'Đơn hàng', 'M8 4H5v17h14V4h-3M8 2.5h8V6H8zM8.5 11h7M8.5 15.5h7'], ['chi', 'Tiền chi', 'M3 7h18v12H3zM3 11h18M7 15h4M6 7l9-4 2 4'], ['giacong', 'Gia công', 'M7 3c-1 6-1 12 0 18M12 3v18M17 3c1 6 1 12 0 18M5.5 9.5h13M5.5 14.5h13'], ['khach', 'Khách hàng', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7s7 3 7 7M16 3.3a4 4 0 0 1 0 7.4M18.5 14.6c2.2 1.1 3.5 3.4 3.5 6.4'], ['sanpham', 'Sản phẩm', 'M3 10h18l-2 11H5zM7 10c0-4 2-7 5-7s5 3 5 7M9 14v3.5M12 14v3.5M15 14v3.5'], ['quyen', 'Phân quyền', 'M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6zM9 12l2 2 4-4']];

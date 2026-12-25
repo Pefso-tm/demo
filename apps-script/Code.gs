@@ -4,7 +4,7 @@
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong().
  */
-var PHIEN_BAN = '1.7.0';
+var PHIEN_BAN = '1.7.1';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -57,7 +57,7 @@ var BANG = {
   nguoiDung: { file: 'SHEET_CH', tab: 'Nguoi_dung' },
   congTy: { file: 'SHEET_CH', tab: 'Cong_ty' },
   nhatKy: { file: 'SHEET_CH', tab: 'Nhat_ky' },
-  gcSoCu: { file: 'SHEET_GC', tab: 'So-cu' }, gcBangCu: { file: 'SHEET_GC', tab: 'Bang-cu' }, gcLuot: { file: 'SHEET_GC', tab: 'Luot' }, gcKhoan: { file: 'SHEET_GC', tab: 'Khoan-khac' }, gcChot: { file: 'SHEET_GC', tab: 'Bang-thang' },
+  gcSoCu: { file: 'SHEET_GC', tab: 'So-cu' }, gcBangCu: { file: 'SHEET_GC', tab: 'Bang-cu' }, gcLuot: { file: 'SHEET_GC', tab: 'Luot' }, gcKhoan: { file: 'SHEET_GC', tab: 'Khoan-khac' }, gcChot: { file: 'SHEET_GC', tab: 'Bang-thang' }, gcXuat: { file: 'SHEET_GC', tab: 'Xuat-CK' },
   gcGiaiThich: { file: 'SHEET_GC', tab: 'Giai-thich' }, gcThayDoi: { file: 'SHEET_GC', tab: 'Thay-doi' }, gcDongBo: { file: 'SHEET_GC', tab: 'Dong-bo' }, gcThietLap: { file: 'SHEET_GC', tab: 'Thiet-lap' }
 };
 // Cột được gửi về app. Cột không có ở đây thì không vai trò nào nhận được qua app.
@@ -91,6 +91,7 @@ var COT = {
   gcLuot: ['Số phiếu', 'Ngày', 'Mã GC', 'PO', 'Lô', 'Mây giao (kg)', 'Dây giao (cuộn)', 'Bó mang về', 'Bó lỗi', 'Phế phẩm (kg)', 'Mây trả lại (kg)', 'Đơn giá', 'Thành tiền', 'Ghi chú', 'Ngày tạo', 'Người tạo', 'Ngày hủy', 'Người hủy', 'Lý do hủy'],
   gcKhoan: ['Số', 'Tháng', 'Mã GC', 'Loại', 'Số tiền', 'Ghi chú', 'Ngày tạo', 'Người tạo', 'Ngày hủy', 'Người hủy'],
   gcChot: ['Khóa', 'Nguồn', 'Tháng', 'Mã GC', 'Bó đạt', 'Tiền bó', 'Khoản khác', 'Thực lĩnh', 'Ngày chốt', 'Người chốt'],
+  gcXuat: ['Khóa', 'Nguồn', 'Tháng', 'Mã GC', 'Số tiền', 'Mã TK', 'Lúc xuất', 'Người xuất'],
   gcGiaiThich: ['Khóa', 'Tháng', 'Mã GC', 'Lệch', 'Giải thích', 'Người ghi', 'Ngày ghi'],
   gcThayDoi: ['Lúc', 'Loại', 'Tháng', 'Ngày', 'Mã GC', 'Trước', 'Sau', 'Dòng'],
   gcDongBo: ['Lúc', 'Kết quả', 'Số dòng', 'Thêm', 'Sửa', 'Bỏ', 'Nhập muộn', 'Ghi chú'],
