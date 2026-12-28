@@ -126,3 +126,9 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 #gcgiu{margin:14px 0 0}#gctinh{margin:14px 0 0}
 @media(max-width:700px){.cuonngang{padding:4px 8px}.gc{font-size:14px}.gc th{font-size:13px}.gc th,.gc td{padding:9px 5px}}
 @media(max-width:760px){.ben.nhieu a{font-size:10.5px;letter-spacing:-.02em;padding-left:1px;padding-right:1px;min-width:0}}
+/* chấm công */
+.ccviec li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px}.ccviec li>div:first-child{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.ccviec p{margin:4px 0 0}.ccviec li>div>b+small{margin-left:8px}.ccnut{display:flex;gap:8px;flex-wrap:wrap}
+.ccthang{display:flex;align-items:center;gap:12px;margin:0 0 12px}.ccthang h2{margin:0;min-width:130px;text-align:center}.ccthang .nut{min-width:46px;font-size:20px}
+.ccma{font-size:38px;font-weight:600;letter-spacing:.08em;text-align:center;margin:14px 0!important;font-variant-numeric:tabular-nums}.ccqr{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:14px}.ccqr figure{margin:0;text-align:center}.ccqr img{width:150px;height:150px;display:block}
+.ccthu{border:0;padding:0;margin:16px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px}.ccthu legend{font-size:14px;color:var(--mo);padding:0}.ccthu label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px;color:var(--la)}.ccthu input{width:22px;min-height:22px;height:22px;margin:0;accent-color:var(--la)}
+@media(max-width:760px){.ben.day a[href='#/quyen']{display:none}.ben.day a{font-size:11px;white-space:normal;text-align:center;line-height:1.15;letter-spacing:0;padding-left:2px;padding-right:2px}.ben.day a span{max-width:44px}}

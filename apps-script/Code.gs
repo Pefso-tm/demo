@@ -4,7 +4,7 @@
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong().
  */
-var PHIEN_BAN = '1.7.2';
+var PHIEN_BAN = '1.8.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -115,6 +115,7 @@ function doPost(e) {
   try {
     var y = JSON.parse(e.postData.contents); if (CHI_DOC.indexOf(y.action) >= 0) NHO = {};
     if (y.action === 'dangNhap') return traLoi({ ok: true, data: dangNhap(y.credential) });
+    if (y.action === 'doiVe') return traLoi({ ok: true, data: doiVe((y.data || y).ve) });
     var nguoi = nguoiTuPhien(y.token, y.vaiThu);
     var ham = Object.prototype.hasOwnProperty.call(HANH_DONG, y.action) ? HANH_DONG[y.action] : null;
     if (!ham && typeof HANH_DONG_GC !== 'undefined' && Object.prototype.hasOwnProperty.call(HANH_DONG_GC, y.action)) ham = HANH_DONG_GC[y.action]; // GiaCong.gs
@@ -128,7 +129,7 @@ function doPost(e) {
 }
 // Việc chỉ đọc: mỗi tab đọc một lần rồi dùng lại trong lần gọi đó. Việc có ghi thì luôn đọc mới.
 var CHI_DOC = ['taiDuLieu', 'taiChi', 'taiGiaCong', 'luotGiaCong'], NHO = null, TT = {}, DO = { mo: 0, doc: 0 }; // DO: thời gian mở file và đọc Sheet, để biết chậm ở đâu
-var HANH_DONG = { taiDuLieu: taiDuLieu, taiChi: taiChi, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
+var HANH_DONG = { veChamCong: veChamCong, taiDuLieu: taiDuLieu, taiChi: taiChi, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
   luuNCC: luuNCC, duyetNCC: duyetNCC, xoaNCC: xoaNCC, xemTaiKhoan: xemTaiKhoan, luuDeNghi: luuDeNghi, duyetChi: duyetChi, huyDeNghi: huyDeNghi, ghiChi: ghiChi, huyChi: huyChi, luuCoDinh: luuCoDinh, doiCoDinh: doiCoDinh, lapKyCoDinh: lapKyCoDinh, taiChungTu: taiChungTu, xemChungTu: xemChungTu, huyChungTu: huyChungTu,
   dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
 
@@ -172,6 +173,13 @@ function timNguoi(email) {
   var d = docBang('nguoiDung').dong.filter(function (x) { return String(x.Email).trim().toLowerCase() === email; })[0];
   if (!d || d.Trang_thai !== 'Đang dùng' || !Object.prototype.hasOwnProperty.call(VAI_TRO, d.Vai_tro)) throw loi('KHONG_CO_QUYEN', 'Email ' + email + ' chưa được cấp quyền dùng app. Hãy liên hệ người quản trị app.');
   return { email: email, ten: String(d.Ten || email), vaiTro: d.Vai_tro };
+}
+/* Chấm công là dự án Apps Script riêng (thư mục cham-cong/). App xin vé dùng một lần ở đây rồi đưa cho máy chủ chấm công,
+   máy chủ đó gọi doiVe để biết người cầm vé là ai. Vé sống 2 phút. Không gửi khóa đăng nhập của app sang bên kia. */
+function veChamCong(nguoi) { can(nguoi, ['CEO', 'SANXUAT']); var v = Utilities.getUuid() + Utilities.getUuid(); CacheService.getScriptCache().put('VE:' + bam(v), JSON.stringify({ email: nguoi.email, ten: nguoi.ten, vaiTro: nguoi.vaiTro }), 120); return { ve: v }; }
+function doiVe(v) {
+  var c = CacheService.getScriptCache(), k = typeof v === 'string' && v.length >= 60 && v.length < 200 ? 'VE:' + bam(v) : '', x = k && c.get(k); if (!x) throw loi('HET_PHIEN', 'Vé chấm công không đúng hoặc đã hết hạn.');
+  c.remove(k); return JSON.parse(x);
 }
 function dangXuat(nguoi) { PropertiesService.getScriptProperties().deleteProperty('P:' + bam(nguoi._token)); return {}; }
 function bam(s) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }

@@ -40,5 +40,7 @@ window.PEFSO_SACOMBANK = (function () {
     [['xl/sharedStrings.xml', M.chuDau + '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + M.chu + chu.join('') + '</sst>'], ['xl/worksheets/sheet1.xml', M.dau.replace('{CUOI}', cuoi) + hang.join('') + M.cuoi]].forEach(function (x) { var b = byte(x[1]); phan.push({ ten: x[0], crc: crc(b), co: b.length, b: b, nen: 0 }); });
     return dongGoi(phan);
   }
-  return { nap: nap, nganHang: nganHang, boDau: boDau, tao: tao };
+  /* Đóng gói các phần chữ [tên, nội dung] thành file Excel. Bảng chấm công dùng chung. */
+  function zip(ds) { return dongGoi(ds.map(function (x) { var b = byte(x[1]); return { ten: x[0], crc: crc(b), co: b.length, b: b, nen: 0 }; })); }
+  return { zip: zip, nap: nap, nganHang: nganHang, boDau: boDau, tao: tao };
 })();

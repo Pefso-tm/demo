@@ -16,6 +16,7 @@ docs/ (GitHub Pages)  --POST JSON-->  apps-script/Code.gs (Web app)  -->  Google
 - `docs/sw.js`, `docs/manifest.webmanifest`: để cài app lên điện thoại.
 - `apps-script/Code.gs`: máy chủ. Mọi kiểm tra quyền và tính tiền nằm ở đây.
 - `apps-script/GiaCong.gs`: phần gia công, cùng dự án Apps Script với `Code.gs` và dùng chung hàm đọc, ghi, khóa, nhật ký. `docs/gia-cong.js` là giao diện của phần này.
+- `cham-cong/`: máy chủ chấm công (`ChamCong.gs`), là **dự án Apps Script riêng**, file dữ liệu riêng `Pefso_Cham-cong`. `docs/cham/` là trang nhân viên quét mã QR, `docs/cham-cong.js` là mục Chấm công trong app. Địa chỉ ở `API_CHAM` trong `docs/config.js`; để trống thì app ẩn mục này.
 - `thu/`: máy chủ giả lập, dữ liệu hư cấu, kiểm thử.
 
 Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ liệu khác khi chủ dự án chưa đồng ý.
@@ -63,6 +64,11 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - App không khấu trừ thuế gia công. Từ mức `MUC_NHAC_THUE` trở lên thì tô đỏ, nhắc Kế toán kiểm tra.
 - File chuyển khoản theo lô (`xuatCKGC`, bản 1.7.1) chỉ cho tháng đã chốt và tài khoản đã duyệt. Mỗi lần xuất ghi tab `Xuat-CK`; xuất lại phải xác nhận, vì có thể trả hai lần. App không chuyển tiền. File Excel tạo ngay trên máy người dùng bằng `docs/sacombank.js`, theo mẫu trống của ngân hàng ở `docs/sacombank-mau.js`: không đưa file lương thật vào kho.
 - Mây đang giữ là số ước tính theo định mức, chưa dùng để trừ tiền. Chỉ trừ khi CEO duyệt từng trường hợp.
+- Chấm công (bản 1.8): máy chủ chấm công không đọc file nào khác của app. CEO và Quản lý sản xuất vào bằng vé dùng một lần (`veChamCong`, `doiVe` trong `Code.gs`). Nhân viên không có tài khoản: mỗi người một điện thoại, gắn bằng mã đăng ký 8 số; Sheet chỉ giữ dấu băm của mã và khóa.
+- Giờ lấy theo máy chủ. Tab `Cham` chỉ thêm dòng, không sửa giờ; sửa giờ là dòng mới ở `Sua-gio`, có người duyệt và nhật ký. Quản lý không tự duyệt giờ của mình (so theo `Email` trong `Nhan-vien`). Nhật ký chỉ CEO xem.
+- Không lưu tọa độ của nhân viên, chỉ lưu khoảng cách tới cổng. Xa cổng hoặc không có vị trí thì vẫn ghi, chờ quản lý xem.
+- Giờ làm ngày nghỉ tuần (`nghi`) và phút ngoài giờ (`ngoai`) để riêng, không cộng vào `gio`, vì hệ số lương khác. Thêm máy quét tại cổng thì gọi `ghiCham()` với `Cách chấm` khác.
+- Mức lương từng người chưa có trong app. Khi làm phần lương thì để file riêng, chỉ CEO xem, không để trong file chấm công.
 
 ## Giao diện
 
@@ -90,6 +96,8 @@ Bài `node thu/phan-khach.js` kiểm giao diện chọn từ danh sách và phâ
 
 Bài `node thu/gia-cong.js` kiểm phần gia công, cả máy chủ và giao diện; thêm `may-chu` để chỉ chạy máy chủ.
 
+Bài `node thu/cham-cong.js` kiểm phần chấm công: máy chủ riêng, trang quét, mục trong app, chạy đúng CSP; thêm `may-chu` để chỉ chạy máy chủ.
+
 Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
 
 ## Đưa lên bản thật
@@ -97,6 +105,7 @@ Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **khôn
 - **Giao diện:** đẩy nhánh `main`, GitHub Pages tự cập nhật từ `docs/` sau 1 đến 3 phút. Khi thêm hoặc đổi tên file, cập nhật danh sách `FILE` và tăng số ở `KHO` trong `docs/sw.js`.
 - **Máy chủ:** đẩy lên GitHub **không** cập nhật Apps Script. Phải đưa `Code.gs` vào dự án Apps Script, rồi Deploy, Manage deployments, sửa bản đang dùng, chọn New version. Không tạo New deployment vì địa chỉ `/exec` sẽ khác.
 - Dự án Apps Script có ba file phải khớp kho: `Code`, `GiaCong`, `appsscript.json`. Sửa file nào thì dán file đó.
+- Dự án chấm công (`PEFSO Cham cong`) dán và Deploy riêng, từ `cham-cong/`. Đổi địa chỉ app thì chạy lại `cham-cong/tao-qr.py` và in lại mã QR.
 - Tăng `PHIEN_BAN` trong `Code.gs` mỗi lần sửa. Mở địa chỉ `/exec` để xem phiên bản đang chạy.
 - Bản có cột hoặc tab mới: dán `Code.gs`, chạy `caiDat` trước, rồi mới Deploy New version. Làm ngược thì app báo thiếu cột.
 - Đưa máy chủ lên trước, giao diện sau, để giao diện mới không gọi chức năng chưa có.
