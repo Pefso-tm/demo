@@ -4,7 +4,7 @@
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong().
  */
-var PHIEN_BAN = '1.7.1';
+var PHIEN_BAN = '1.7.2';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -111,27 +111,30 @@ var SUA_KHACH_DONG = ['Trang_thai', 'Lich_su_giao_dich', 'San_pham', 'So_luong',
 function doGet() { return traLoi({ ok: true, data: { app: 'PEFSO', phienBan: PHIEN_BAN } }); }
 
 function doPost(e) {
+  var dau = Date.now(); NHO = null; TT = {}; DO = { mo: 0, doc: 0 };
   try {
-    var y = JSON.parse(e.postData.contents);
+    var y = JSON.parse(e.postData.contents); if (CHI_DOC.indexOf(y.action) >= 0) NHO = {};
     if (y.action === 'dangNhap') return traLoi({ ok: true, data: dangNhap(y.credential) });
     var nguoi = nguoiTuPhien(y.token, y.vaiThu);
     var ham = Object.prototype.hasOwnProperty.call(HANH_DONG, y.action) ? HANH_DONG[y.action] : null;
     if (!ham && typeof HANH_DONG_GC !== 'undefined' && Object.prototype.hasOwnProperty.call(HANH_DONG_GC, y.action)) ham = HANH_DONG_GC[y.action]; // GiaCong.gs
     if (!ham) throw loi('KHONG_HO_TRO', 'Máy chủ chưa có chức năng "' + y.action + '". Cần triển khai lại bản Code.gs mới nhất.');
     if (nguoi.vaiTro === 'SALES') chanKhachNguoiKhac(nguoi, y.action, y.data || {});
-    return traLoi({ ok: true, data: ham(nguoi, y.data || {}) });
+    var kq = ham(nguoi, y.data || {}); return traLoi({ ok: true, data: kq, ms: { tong: Date.now() - dau, mo: DO.mo, doc: DO.doc } });
   } catch (err) {
     if (!err.ma) console.error(err && err.stack || err);
     return traLoi({ ok: false, ma: err.ma || 'LOI_MAY_CHU', trung: err.trung, loi: err.ma ? err.message : 'Máy chủ gặp lỗi. Dữ liệu vừa nhập có thể chưa được lưu, hãy tải lại rồi kiểm tra.' });
   }
 }
-var HANH_DONG = { taiDuLieu: taiDuLieu, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
+// Việc chỉ đọc: mỗi tab đọc một lần rồi dùng lại trong lần gọi đó. Việc có ghi thì luôn đọc mới.
+var CHI_DOC = ['taiDuLieu', 'taiChi', 'taiGiaCong', 'luotGiaCong'], NHO = null, TT = {}, DO = { mo: 0, doc: 0 }; // DO: thời gian mở file và đọc Sheet, để biết chậm ở đâu
+var HANH_DONG = { taiDuLieu: taiDuLieu, taiChi: taiChi, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
   luuNCC: luuNCC, duyetNCC: duyetNCC, xoaNCC: xoaNCC, xemTaiKhoan: xemTaiKhoan, luuDeNghi: luuDeNghi, duyetChi: duyetChi, huyDeNghi: huyDeNghi, ghiChi: ghiChi, huyChi: huyChi, luuCoDinh: luuCoDinh, doiCoDinh: doiCoDinh, lapKyCoDinh: lapKyCoDinh, taiChungTu: taiChungTu, xemChungTu: xemChungTu, huyChungTu: huyChungTu,
   dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
 
 function traLoi(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function loi(ma, thongBao) { var e = new Error(thongBao); e.ma = ma; return e; }
-function thuocTinh(k) { var v = PropertiesService.getScriptProperties().getProperty(k); if (!v) throw loi('CHUA_CAI_DAT', 'Máy chủ chưa cài đặt ' + k + '.'); return v; }
+function thuocTinh(k) { var v = TT[k] || PropertiesService.getScriptProperties().getProperty(k); TT[k] = v; if (!v) throw loi('CHUA_CAI_DAT', 'Máy chủ chưa cài đặt ' + k + '.'); return v; }
 
 /* ---------- Đăng nhập ---------- */
 function dangNhap(credential) {
@@ -176,7 +179,7 @@ function can(nguoi, ds) { if (ds.indexOf(nguoi.vaiTro) < 0) throw loi('KHONG_CO_
 
 /* ---------- Đọc và ghi Sheet ---------- */
 var DA_MO = {}; // mỗi lần gọi chỉ mở một file một lần
-function moFile(ten) { var id = thuocTinh(BANG[ten].file); return DA_MO[id] = DA_MO[id] || SpreadsheetApp.openById(id); }
+function moFile(ten) { var id = thuocTinh(BANG[ten].file); if (!DA_MO[id]) { var t = Date.now(); DA_MO[id] = SpreadsheetApp.openById(id); DO.mo += Date.now() - t; } return DA_MO[id]; }
 function moBang(ten) {
   var b = BANG[ten], f = moFile(ten), s = f.getSheetByName(b.tab);
   if (!s) throw loi('THIEU_BANG', 'Không tìm thấy tab "' + b.tab + '".');
@@ -184,19 +187,47 @@ function moBang(ten) {
 }
 // Google trả ô ngày theo múi giờ của dự án Apps Script, không theo múi giờ khai trong file. Đọc theo múi giờ của file thì file khai GMT bị lùi một ngày.
 var MUI_GIO = 'Asia/Ho_Chi_Minh';
-function docBang(ten) {
-  var m = moBang(ten), v = m.s.getDataRange().getValues(), cot = v[0].map(function (x) { return String(x).trim(); }), dong = [];
+// Giờ Việt Nam luôn là UTC+7 từ 1976, nên tự tính ngày thay vì gọi dịch vụ của Google cho từng ô (chậm). Ngày cũ hơn vẫn hỏi Google.
+function ngayVN(d) { var t = d.getTime(); return t > 1893456e5 ? new Date(t + 252e5).toISOString().slice(0, 10) : Utilities.formatDate(d, MUI_GIO, 'yyyy-MM-dd'); }
+function docBang(ten) { if (!NHO) return docBangMoi(ten); return NHO[ten] = NHO[ten] || docBangMoi(ten); }
+function docBangMoi(ten) {
+  var m = moBang(ten), t0 = Date.now(), v = m.s.getDataRange().getValues(); DO.doc += Date.now() - t0;
+  var cot = v[0].map(function (x) { return String(x).trim(); }), dong = [];
   (COT[ten] || []).forEach(function (c) { if (cot.indexOf(c) < 0) throw loi('THIEU_COT', 'Tab "' + BANG[ten].tab + '" thiếu cột "' + c + '". Có người đã đổi tên hoặc xóa cột.'); });
   for (var i = 1; i < v.length; i++) {
     if (v[i][0] === '' || v[i][0] == null) continue;
     var o = { _hang: i + 1 };
-    cot.forEach(function (c, j) { if (c) o[c] = v[i][j] instanceof Date ? Utilities.formatDate(v[i][j], MUI_GIO, 'yyyy-MM-dd') : v[i][j]; });
+    cot.forEach(function (c, j) { if (c) o[c] = v[i][j] instanceof Date ? ngayVN(v[i][j]) : v[i][j]; });
     dong.push(o);
   }
   return { s: m.s, cot: cot, dong: dong };
 }
 var MUOI = '';
-function phienBanDong(ten, o) { MUOI = MUOI || thuocTinh('SHEET_CH'); return bam(MUOI + JSON.stringify(COT[ten].map(function (c) { return o[c] === undefined ? '' : String(o[c]); }))).slice(0, 16); }
+function phienBanDong(ten, o) { MUOI = MUOI || thuocTinh('SHEET_CH'); return bamNhanh(MUOI + JSON.stringify(COT[ten].map(function (c) { return o[c] === undefined ? '' : String(o[c]); }))).slice(0, 16); }
+/* SHA-256 tính ngay trong mã, ra đúng kết quả của bam(). Dùng cho dấu phiên bản của hàng nghìn dòng, gọi dịch vụ Google từng dòng thì chậm. */
+var SHA_K = [], SHA_H = [];
+(function () { for (var n = 2; SHA_K.length < 64; n++) { for (var i = 2, nt = true; i * i <= n; i++) if (n % i === 0) { nt = false; break; } if (nt) { if (SHA_H.length < 8) SHA_H.push(((r = Math.sqrt(n)) - Math.floor(r)) * 4294967296 | 0); var r = Math.cbrt(n); SHA_K.push((r - Math.floor(r)) * 4294967296 | 0); } } })();
+function bamNhanh(s) {
+  try { s = unescape(encodeURIComponent(s)); } catch (e) { return bam(s); }
+  var L = s.length, N = ((L + 8) >> 6) + 1, w = new Int32Array(N * 16), H = SHA_H.slice(), W = new Int32Array(64), i, j, x, y;
+  for (i = 0; i < L; i++) w[i >> 2] |= s.charCodeAt(i) << (24 - (i & 3) * 8);
+  w[L >> 2] |= 128 << (24 - (L & 3) * 8); w[N * 16 - 1] = L * 8;
+  for (i = 0; i < w.length; i += 16) {
+    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (j = 0; j < 64; j++) {
+      if (j < 16) W[j] = w[i + j];
+      else { x = W[j - 15]; y = W[j - 2]; W[j] = W[j - 16] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) + W[j - 7] + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10) | 0; }
+      x = h + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & f ^ ~e & g) + SHA_K[j] + W[j] | 0;
+      y = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b ^ a & c ^ b & c) | 0;
+      h = g; g = f; f = e; e = d + x | 0; d = c; c = b; b = a; a = x + y | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach(function (v, k) { H[k] = H[k] + v | 0; });
+  }
+  var B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', m = [], kq = '';
+  H.forEach(function (v) { m.push(v >>> 24, v >>> 16 & 255, v >>> 8 & 255, v & 255); });
+  for (i = 0; i < 33; i += 3) { x = m[i] << 16 | (m[i + 1] || 0) << 8 | (m[i + 2] || 0); kq += B[x >> 18] + B[x >> 12 & 63] + B[x >> 6 & 63] + (i === 30 ? '=' : B[x & 63]); }
+  return kq;
+}
 function chu(v) { v = v == null ? '' : String(v).trim(); return v ? "'" + v : ''; } // luôn lưu dạng chữ: không bị hiểu thành công thức, ngày hay số
 function ghiO(b, hang, giaTri) { Object.keys(giaTri).forEach(function (c) { var j = b.cot.indexOf(c); if (j >= 0) b.s.getRange(hang, j + 1).setValue(giaTri[c]); }); }
 function duCho(s, h, n) { var thieu = h + n - 1 - s.getMaxRows(); if (thieu > 0) s.insertRowsAfter(s.getMaxRows(), thieu + 50); }
@@ -224,7 +255,7 @@ function khachCua(nguoi, ds) { var r = {}; (ds || docBang('khach').dong).forEach
 function cuaMinh(ds, ma) { return typeof ma === 'string' && Object.prototype.hasOwnProperty.call(ds, ma); }
 // Chạy trước mọi việc của Sales. Việc mới thêm sau này mặc định coi "ma" là số đơn và bị kiểm tra.
 function chanKhachNguoiKhac(nguoi, viec, d) {
-  if (['taiDuLieu', 'dangXuat', 'luuSanPham'].indexOf(viec) >= 0) return;
+  if (['taiDuLieu', 'taiChi', 'dangXuat', 'luuSanPham'].indexOf(viec) >= 0) return;
   if (['luuNCC', 'luuDeNghi', 'huyDeNghi', 'taiChungTu', 'xemChungTu', 'huyChungTu'].indexOf(viec) >= 0) return; // không dùng "ma"; từng hàm tự kiểm tra người lập và đơn của Sales
   var ds = khachCua(nguoi);
   if (viec === 'luuKhach' || viec === 'luuKhachDong') { if (d.ma && !cuaMinh(ds, d.ma)) throw loi('KHONG_THAY', 'Không tìm thấy khách này trong danh sách của bạn.'); return; }
@@ -259,7 +290,7 @@ function cacGiaTri(ds, c) { var r = []; ds.forEach(function (o) { var v = String
 /* ---------- Tải dữ liệu theo quyền ---------- */
 function cotDuocXem(nguoi, ten) { var r = COT_THEO_VAI_TRO[nguoi.vaiTro]; return r && r[ten] ? r[ten] : COT[ten]; }
 function locDong(nguoi, ten, o) { var r = ten === 'donDong' || ten === 'sanPham' ? {} : { _v: phienBanDong(ten, o) }; cotDuocXem(nguoi, ten).forEach(function (c) { r[c] = o[c] === undefined ? '' : o[c]; }); return r; }
-function taiDuLieu(nguoi) {
+function taiDuLieu(nguoi, d) { // app gửi phan: 'chinh' rồi gọi riêng taiChi cùng lúc, để hai phần chạy song song
   var kq = {
     nguoi: { email: nguoi.email, ten: nguoi.ten, vaiTro: nguoi.vaiTro, tenVaiTro: VAI_TRO[nguoi.vaiTro], vaiThat: nguoi.vaiThat }, homNay: homNay(), phienBan: PHIEN_BAN,
     danhMuc: { trangThaiDon: TRANG_THAI_DON, duocChuyen: DUOC_CHUYEN, dongSP: DONG_SP, trangThaiKH: TRANG_THAI_KH, tienTe: TIEN_TE, incoterms: INCOTERMS, nhomSP: NHOM_SP, dauMa: DAU_MA, hieuLuc: HIEU_LUC, dangLam: DANG_LAM, conThu: CON_THU, cachThu: CACH_THU }
@@ -282,6 +313,7 @@ function taiDuLieu(nguoi) {
   kq.thuTien = cotDuocXem(nguoi, 'thuTien').length ? phieu.map(function (o) { return locDong(nguoi, 'thuTien', o); }) : [];
   kq.thu = {}; don.forEach(function (o) { if (o['Trạng thái'] !== 'Báo giá' && !o['Ngày hủy']) kq.thu[o['Số']] = locThu(nguoi, tinhThu(o, theo[o['Số']] || [])); });
   if (typeof gcBat === 'function' && gcBat(nguoi)) kq.giaCong = true;
+  if (d && d.phan === 'chinh') return kq;
   var c = taiChi(nguoi); Object.keys(c).forEach(function (t) { kq[t] = c[t]; });
   return kq;
 }

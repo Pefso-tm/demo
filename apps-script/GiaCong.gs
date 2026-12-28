@@ -26,7 +26,7 @@ function gcNguoi() { return docBang('ncc').dong.filter(function (x) { return x.L
 
 /* ---------- Đọc file đang dùng (chỉ đọc) ---------- */
 function gcFileCu() { return SpreadsheetApp.openById(thuocTinh('SHEET_GC_CU')); }
-function gcNgayCu(v) { return v instanceof Date ? Utilities.formatDate(v, MUI_GIO, 'yyyy-MM-dd') : ''; }
+function gcNgayCu(v) { return v instanceof Date ? ngayVN(v) : ''; }
 // Tháng tính tiền lấy theo cột Tháng, không theo ngày. Năm lấy theo ngày; tháng 12 mà ghi ngày tháng 1 thì là năm trước.
 function gcThangCu(thang, ngay, nam) {
   thang = Math.floor(gcSo(thang)); if (!(thang >= 1 && thang <= 12)) return ''; var n = ngay ? +ngay.slice(0, 4) : nam, l = ngay ? thang - ngay.slice(5, 7) : 0;

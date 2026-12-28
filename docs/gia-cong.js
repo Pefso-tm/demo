@@ -2,7 +2,7 @@
    Số liệu tải riêng khi mở trang, chỉ giữ trong bộ nhớ của lần mở này. Mọi phép tính tiền do máy chủ làm. */
 window.PEFSO_GIA_CONG = function (U) {
   'use strict';
-  var h = U.h, $ = U.$, $$ = U.$$, so = U.so, ngay = U.ngay, dau = U.dau, truong = U.truong, luaChon = U.luaChon, G = null, nguon = 'cu', luot = 0;
+  var h = U.h, $ = U.$, $$ = U.$$, so = U.so, ngay = U.ngay, dau = U.dau, truong = U.truong, luaChon = U.luaChon, G = null, nguon = 'cu', luot = 0, truoc = null; // truoc: lần tải sẵn đang chạy
   function dong(n) { return U.tien(n, 'VND').replace(' VND', ' đ'); }
   function thang(t) { return 'Tháng ' + Number(String(t).slice(5)) + '/' + String(t).slice(0, 4); }
   function ten(ma) { return Object.prototype.hasOwnProperty.call(G.ten, ma) ? G.ten[ma] : ma; }
@@ -15,9 +15,15 @@ window.PEFSO_GIA_CONG = function (U) {
   function tai(m, xong, lamMoi) {
     if (G && G.nguon === nguon && !lamMoi) return xong();
     var toi = ++luot, o = location.hash; m.innerHTML = dau('Gia công') + '<p class="trong">Đang tải số liệu gia công…</p>';
-    U.goi('taiGiaCong', { nguon: nguon }).then(function (r) { G = r; if (toi === luot && location.hash === o) xong(); }, function (e) { if (toi !== luot || location.hash !== o) return; U.xuLyLoi(e); if ($('#chinh')) { $('#chinh').innerHTML = dau('Gia công') + '<div class="bao">' + h(e.message) + '</div><button class="nut" id="gclai">Thử lại</button>'; $('#gclai').onclick = function () { ve($('#chinh')); }; } });
+    var p = !lamMoi && nguon === 'cu' && truoc || U.goi('taiGiaCong', { nguon: nguon }); truoc = nguon === 'cu' ? p : null; // vào nhiều trang liền nhau vẫn chỉ tải một lần
+    p.then(function (r) { if (truoc === p) truoc = null; if (toi !== luot) return; G = r; if (location.hash === o) xong(); }, function (e) { if (truoc === p) truoc = null; if (toi !== luot || location.hash !== o) return; U.xuLyLoi(e); if ($('#chinh')) { $('#chinh').innerHTML = dau('Gia công') + '<div class="bao">' + h(e.message) + '</div><button class="nut" id="gclai">Thử lại</button>'; $('#gclai').onclick = function () { ve($('#chinh')); }; } });
   }
-  function veLai() { G = null; ve($('#chinh')); }
+  /* Tải sẵn khi vừa mở app, để bấm vào Gia công là có. Lỗi thì bỏ qua, lúc vào trang sẽ tải lại và báo. */
+  function taiTruoc() {
+    if (G || truoc || nguon !== 'cu') return;
+    var p = truoc = U.goi('taiGiaCong', { nguon: 'cu' }); p.then(function (r) { if (truoc === p) { if (!G) G = r; truoc = null; } }, function () { if (truoc === p) truoc = null; });
+  }
+  function veLai() { G = null; truoc = null; ve($('#chinh')); }
   function ve(m, trang, ma) {
     var p = U.duong(); trang = p[1]; ma = p[2];
     if (!U.coGC()) return U.di('');
@@ -140,5 +146,5 @@ window.PEFSO_GIA_CONG = function (U) {
       '<h2>Cần xem lại, 45 ngày gần đây</h2>' + (G.canhBao.length ? '<ul class="ds">' + G.canhBao.map(function (x) { return '<li class="gcl"><div><b>' + h(ten(x.ma)) + '</b><small>' + (x.ngay ? ngay(x.ngay) + ', ' : '') + h(x.ref) + ': ' + h(x.loi) + '</small></div></li>'; }).join('') + '</ul>' : '<p class="trong">Không có.</p>') +
       '<h2>Lịch cập nhật</h2>' + bang(['Lúc', 'Kết quả', 'Thêm', 'Sửa', 'Bỏ'], G.dongBo.map(function (x) { return '<tr><td>' + luc(x['Lúc']) + '</td>' + cotSo(x['Kết quả'] === 'Xong' ? 'Xong' : '<span class="tre">Lỗi</span>') + cotSo(so(x['Thêm'])) + cotSo(so(x['Sửa'])) + cotSo(so(x['Bỏ'])) + '</tr>'; }));
   }
-  return { ve: ve, quen: function () { G = null; nguon = 'cu'; } };
+  return { ve: ve, truoc: taiTruoc, quen: function () { G = null; truoc = null; nguon = 'cu'; } };
 };

@@ -35,7 +35,7 @@
   function xuLyLoi(e) { if (e.ma === 'HET_PHIEN') { phien(''); D = null; manDangNhap(e.message); } else bao(e.message, true); }
   function luu(nut, action, data, xong, hong) {
     if (dangLuu) return; dangLuu = true; var chuCu = nut.textContent; nut.disabled = true; nut.textContent = 'Đang lưu…';
-    goi(action, data).then(function (r) { dangLuu = false; chuaLuu = false; nhanThu(r); xong(r); }, function (e) { dangLuu = false; nut.disabled = false; nut.textContent = chuCu; if (hong && e.ma !== 'HET_PHIEN') hong(e); else xuLyLoi(e); });
+    goi(action, data).then(function (r) { dangLuu = false; chuaLuu = false; if (!/GC$/.test(action)) GC.quen(); /* đơn, nhà cung cấp vừa đổi: Gia công phải tải lại */ nhanThu(r); xong(r); }, function (e) { dangLuu = false; nut.disabled = false; nut.textContent = chuCu; if (hong && e.ma !== 'HET_PHIEN') hong(e); else xuLyLoi(e); });
   }
 
   /* ----- Đăng nhập ----- */
@@ -84,7 +84,9 @@
   }
   function tai(giuTrang) {
     if (!giuTrang) goc.innerHTML = '<div class="vao dan"><div class="the"><img src="logo.png" alt="PEFSO"><p>Đang tải dữ liệu…</p></div></div>';
-    return goi('taiDuLieu').then(function (d) { if (vaiThu && d.nguoi.vaiTro !== vaiThu.split(':')[0]) { vaiThu = ''; bao('Máy chủ chưa có chức năng xem thử. Cần cập nhật Code.gs lên bản 1.3.', true); } D = d; GC.quen(); ve(); if (giuTrang) bao('Đã tải dữ liệu mới nhất.'); }, function (e) {
+    // Hai phần tải cùng lúc cho nhanh; đang mở trang Gia công thì tải luôn phần đó.
+    var cho = goi('taiDuLieu', { phan: 'chinh' }), chi = goi('taiChi'); if (!giuTrang) { GC.quen(); if (duong()[0] === 'giacong' && !vaiThu) GC.truoc(); }
+    return Promise.all([cho, chi]).then(function (k) { var d = Object.assign(k[0], k[1]); if (vaiThu && d.nguoi.vaiTro !== vaiThu.split(':')[0]) { vaiThu = ''; bao('Máy chủ chưa có chức năng xem thử. Cần cập nhật Code.gs lên bản 1.3.', true); } D = d; if (giuTrang || !D.giaCong) GC.quen(); ve(); if (D.giaCong) GC.truoc(); if (giuTrang) bao('Đã tải dữ liệu mới nhất.'); }, function (e) {
       if (e.ma === 'HET_PHIEN' || e.ma === 'KHONG_CO_QUYEN') { phien(''); D = null; manDangNhap(e.message); }
       else if (giuTrang) bao(e.message, true);
       else { goc.innerHTML = '<div class="vao dan"><div class="the"><h1>Chưa tải được dữ liệu</h1><p>' + h(e.message) + '</p><button class="nut chinh" id="lai">Thử lại</button></div></div>'; $('#lai').onclick = function () { tai(); }; }

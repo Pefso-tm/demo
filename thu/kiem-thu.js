@@ -32,6 +32,15 @@ T('thêm khách: cấp mã tiếp, chặn trùng tên và email, có công thứ
   const k = sales('luuKhachDong', { ma: 'KH-0009', dongSP: 'Tre', v: r.data.khachDong._v, giaTri: { Ngay_hen: '2027-01-05', Trang_thai: 'Mẫu' } }); ma(k, 'OK');
   ma(sales('luuKhachDong', { ma: 'KH-0009', dongSP: 'Tre', v: k.data.khachDong._v, giaTri: { Viec_tiep_theo: 'gọi' } }), 'OK'); ma(sales('luuKhachDong', { ma: 'KH-0009', dongSP: 'Tre', v: k.data.khachDong._v, giaTri: { Ngay_hen: '2027-02-31' } }), 'DU_LIEU');
 });
+T('tải hai phần song song ra đúng bằng tải một lần, từng vai; không lọt phần tiền chi vào phần chính', () => [ceo, sales, kt, sx].forEach(u => {
+  const het = D(u), a = u('taiDuLieu', { phan: 'chinh' }).data, c = u('taiChi').data; assert.deepStrictEqual({ ...a, ...c }, het); ['deNghi', 'chi', 'taiKhoan', 'ncc'].forEach(k => assert(!(k in a), k)); assert(Object.keys(c).every(k => !(k in a)));
+}));
+T('dấu phiên bản tính trong mã đúng bằng SHA-256; ngày tính trong mã đúng giờ Việt Nam', () => {
+  const m = new Function('PropertiesService', 'Utilities', fs.readFileSync(path.join(__dirname, '../apps-script/Code.gs'), 'utf8') + ';return { bamNhanh, ngayVN }')({}, {}), b = s => require('crypto').createHash('sha256').update(s, 'utf8').digest('base64');
+  for (let i = 0; i < 200; i++) { const s = 'ệ"Đ1😀'.repeat(i % 7) + 'a'.repeat(i); assert.strictEqual(m.bamNhanh(s), b(s)); }
+  assert.strictEqual(m.ngayVN(new Date('2026-12-31T17:00:00Z')), '2027-01-01'); assert.strictEqual(m.ngayVN(new Date('2026-12-31T16:59:59Z')), '2026-12-31');
+});
+T('việc chỉ đọc không giữ số cũ sang lần gọi sau', () => { const d = tab('kh', 'Khach_hang')[2], cu = d[2]; D(ceo); d[2] = 'Tên Vừa Đổi'; assert(D(ceo).khach.some(k => k.Ten_cong_ty === 'Tên Vừa Đổi')); d[2] = cu; });
 const G = (x, dong, them) => ({ giaTri: { 'Mã KH': 'KH-0002', 'Tiền tệ': 'USD', ...x }, dong: dong || [{ SKU: 'BN-R185-01', 'Số lượng': 3, 'Đơn giá': 1.115 }], ...them });
 let don;
 T('tạo đơn: máy chủ tự tính tiền, bỏ qua tổng do trình duyệt gửi, chặn số liệu sai', () => {
