@@ -128,7 +128,7 @@
     if (chuaLuu) hoi('Bạn chưa lưu phần đang nhập.', 'Bỏ và đổi vai', lam); else lam();
   }
   /* ----- Phân quyền (chỉ CEO) ----- */
-  var VAI = [['CEO', 'CEO', 'Toàn quyền, duyệt giá, duyệt chi, phân quyền.'], ['SALES', 'Sales', 'Khách được giao, sản phẩm mới, báo giá. Gửi khách sau khi CEO duyệt giá. Lập đề nghị chi, chỉ thấy khoản mình lập.'], ['KETOAN', 'Kế toán', 'Xem khách, đơn và giá bán. Ghi tiền về, ghi đã trả tiền, chi cố định, đóng đơn.'], ['SANXUAT', 'Quản lý sản xuất', 'Xem đơn cần làm, cập nhật tiến độ, ghi ngày và số giao thật, thêm nhà cung cấp, lập đề nghị chi. Không thấy giá bán và thông tin liên hệ khách.']];
+  var VAI = [['CEO', 'CEO', 'Toàn quyền, duyệt giá, duyệt chi, phân quyền.'], ['SALES', 'Sales', 'Khách được giao, sản phẩm mới, báo giá. Gửi khách sau khi CEO duyệt giá. Lập đề nghị chi, chỉ thấy khoản mình lập.'], ['KETOAN', 'Kế toán', 'Xem khách, đơn và giá bán. Ghi tiền về, ghi đã trả tiền, chi cố định, đóng đơn. Xem bảng lương, gửi phiếu lương.'], ['SANXUAT', 'Quản lý sản xuất', 'Xem đơn cần làm, cập nhật tiến độ, ghi ngày và số giao thật, thêm nhà cung cấp, lập đề nghị chi. Không thấy giá bán và thông tin liên hệ khách.']];
   function tenVai(v) { var x = VAI.filter(function (y) { return y[0] === v; })[0]; return x ? x[1] : v; }
   function quyen(m) {
     if (!coVaiTro('CEO')) return di('');
