@@ -32,6 +32,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 8. **Mọi thao tác ghi nằm trong `khoa()`**, có so phiên bản dòng (`_v`) để không đè bản người khác vừa sửa, và có `ghiNhatKy()`.
 9. **Không bao giờ hiện dữ liệu mẫu trong app thật.** Lỗi máy chủ thì báo lỗi.
 10. Không lưu dữ liệu khách hay giá trong service worker hoặc bộ nhớ trình duyệt.
+11. **Giữ app nhanh** (từ bản 1.7.2). Mở app thì gọi song song `taiDuLieu` với `phan: 'chinh'` và `taiChi`. Phần mới nặng thì tải riêng khi mở trang, không thêm vào hai hàm này. Hành động chỉ đọc khai ở `CHI_DOC` để mỗi tab chỉ đọc một lần; hành động có ghi không khai ở đó. Không gọi dịch vụ Google (`Utilities`) cho từng dòng, đã có `ngayVN()` và `bamNhanh()`. Mỗi câu trả lời của máy chủ có `ms` (tổng, mở file, đọc Sheet) để biết chậm ở đâu.
 
 ## Quy ước nghiệp vụ
 
