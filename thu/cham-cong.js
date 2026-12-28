@@ -1,23 +1,7 @@
 /* Kiểm thử chấm công (bản 1.8): máy chủ riêng, quyền, tính công, đăng ký máy; rồi trang quét và mục trong app ở 375 và 1280, chạy đúng file trong docs/ kể cả CSP.
    Chạy: node thu/cham-cong.js. Chỉ kiểm máy chủ: node thu/cham-cong.js may-chu. Dữ liệu hư cấu, tọa độ là giữa hồ Hoàn Kiếm. */
 require('./gia-lap-google.js'); const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
-const RealDate = Date; let gioThu = null; class Ngay extends RealDate { constructor(...a) { if (a.length) super(...a); else super(Ngay.now()); } static now() { return gioThu === null ? RealDate.now() : gioThu; } } global.Date = Ngay;
-const dat = s => { gioThu = RealDate.parse(s.replace(' ', 'T') + ':00+07:00'); };
-function mayChu() {
-  const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8'), nhatKy = [], con = { error: x => nhatKy.push(String(x)), log() {} };
-  const g = taoGoogle(duLieuThu('2026-12-28', true), { SHEET_KH: 'kh', SHEET_SP: 'sp', SHEET_GD: 'gd', SHEET_KHSX: 'kx', SHEET_NCC: 'nc', SHEET_CH: 'ch', SHEET_GC: 'gc', SHEET_GC_CU: 'gcu', CLIENT_ID: 'app' }), ten = Object.keys(g).filter(k => /[A-Z]\w+(App|Service|ities)$/.test(k));
-  const app = new Function(...ten, 'console', R('apps-script/Code.gs') + '\n' + R('apps-script/GiaCong.gs') + ';return doPost')(...ten.map(k => g[k]), con);
-  const goiApp = y => JSON.parse(app({ postData: { contents: JSON.stringify(y) } }).t);
-  const tt = {}, k = taoGoogle({}, tt), P = Object.getPrototypeOf(g.F.gc[0]); let mang = true, taoFile = 0;
-  const them = t => { const s = Object.create(P); Object.assign(s, { ten: t, d: [], max: 1000, cam: [], luaChon: {} }); s.getLastColumn = function () { return (this.d[0] || []).length; }; const cu = s.getRange; s.getRange = function (...a) { const r = cu.apply(this, a), sv = r.setValues; r.setValues = v => { sv.call(r, v); return r; }; r.setFontWeight = () => r; return r; }; return s; };
-  const mo = id => { const f = k.F[id]; if (!f) throw Error('mở'); return { getId: () => id, getUrl: () => 'u', setSpreadsheetTimeZone() {}, getSheets: () => f.slice(), getSheetByName: t => f.find(s => s.ten === t) || null, insertSheet: t => { const s = them(t); f.push(s); return s; }, deleteSheet: s => f.splice(f.indexOf(s), 1) }; };
-  k.SpreadsheetApp = { flush() {}, openById: mo, create: () => { taoFile++; k.F.cc = [them('Trang tính1')]; return mo('cc'); } };
-  k.UrlFetchApp = { fetch: (u, o) => { assert(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)); if (!mang) return { getResponseCode: () => 500, getContentText: () => '<html>' }; const t = o.payload ? app({ postData: { contents: o.payload } }).t : '{"ok":true}'; return { getResponseCode: () => 200, getContentText: () => t }; } };
-  const tenK = ['SpreadsheetApp', 'PropertiesService', 'CacheService', 'LockService', 'ContentService', 'UrlFetchApp', 'Utilities'], m = new Function(...tenK, 'console', R('cham-cong/ChamCong.gs') + ';return { doPost, caiDatChamCong }')(...tenK.map(x => k[x]), con);
-  const goi = y => JSON.parse(m.doPost({ postData: { contents: JSON.stringify(y) } }).t);
-  const vao = e => { const r = goiApp({ action: 'dangNhap', credential: JSON.stringify({ aud: 'app', iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 999, email_verified: 'true', email: e }) }); assert(r.ok, r.loi); return r.data.token; };
-  return { goi, goiApp, vao, m, k, nhatKy, tab: t => k.F.cc.find(s => s.ten === t).d, cat: v => { mang = v; }, soFile: () => taoFile };
-}
+const { mayChu, dat, RealDate, thoiGianThat, layGio, datGio } = require('./khung-cham-cong.js');
 let n = 0; const T = (t, f) => { f(); n++; console.log('  đạt: ' + t); }, ma = (r, x) => { assert.strictEqual(r.ok ? 'OK' : r.ma, x, r.loi); return r.data; };
 const HO = { lat: 21.0287, lng: 105.8524, saiSo: 10 }, XA_ = { lat: 21.05, lng: 105.8524, saiSo: 10 };
 const phien = (x, e, vaiThu) => { const token = x.vao(e), v = ma(x.goiApp({ action: 'veChamCong', token, vaiThu }), 'OK').ve, r = ma(x.goi({ action: 'moPhien', data: { ve: v } }), 'OK'); return Object.assign((action, data) => x.goi({ action, ql: r.ql, data }), { ve: v, dau: r, token }); };
@@ -35,7 +19,7 @@ const them = (u, ten, t) => ma(u('luuNV', { giaTri: { ten, ...t } }), 'OK').nv.f
 let A, B, Q, may; const nv = (action, data, k) => x.goi({ action, may: k || may, data }), S = () => ma(ceo('taiCham', {}), 'OK'), cong = (m2, t) => S().cong.find(r => r.ma === m2);
 T('nhân viên: cấp mã, chống trùng tên, chữ nguy hiểm chỉ là chữ', () => { A = them(sx, 'Người Thử A', { boPhan: '=1+1' }); B = them(sx, 'Người Thử B'); Q = them(ceo, 'Quản Lý Thử', { email: 'SanXuat@vidu.test' }); assert.deepStrictEqual([A, B, Q], ['NV-001', 'NV-002', 'NV-003']); ma(sx('luuNV', { giaTri: { ten: 'người thử a' } }), 'TRUNG'); ma(sx('luuNV', { giaTri: { ten: '' } }), 'DU_LIEU'); assert.strictEqual(x.tab('Nhan-vien')[1][2], '=1+1'); const q = S().nv[2]; ma(sx('luuNV', { ma: Q, v: q.v, giaTri: { ten: q.ten, email: '' } }), 'KHONG_CO_QUYEN'); ma(ceo('luuNV', { ma: Q, v: 'cu', giaTri: { ten: 'X y' } }), 'DA_DOI'); });
 T('đăng ký máy: mã sai, hết hạn, dùng lại, chưa đồng ý đều bị chặn; Sheet không giữ mã hay khóa thật', () => {
-  let m1 = ma(sx('capMa', { ma: A }), 'OK').maDK; assert(/^\d{8}$/.test(m1)); ma(dk('00000000'), 'SAI_MA'); ma(dk(''), 'SAI_MA'); ma(dk(m1, { dongY: false }), 'DU_LIEU'); const luc = gioThu; gioThu += 73 * 36e5; ma(dk(m1), 'SAI_MA'); gioThu = luc;
+  let m1 = ma(sx('capMa', { ma: A }), 'OK').maDK; assert(/^\d{8}$/.test(m1)); ma(dk('00000000'), 'SAI_MA'); ma(dk(''), 'SAI_MA'); ma(dk(m1, { dongY: false }), 'DU_LIEU'); const luc = layGio(); datGio(luc + 73 * 36e5); ma(dk(m1), 'SAI_MA'); datGio(luc);
   const m2 = ma(sx('capMa', { ma: A }), 'OK').maDK; if (m1 !== m2) ma(dk(m1), 'SAI_MA'); const r = ma(dk(m2.slice(0, 4) + ' ' + m2.slice(4)), 'OK'); may = r.khoa; assert.strictEqual(r.ten, 'Người Thử A'); ma(dk(m2), 'SAI_MA'); const t = JSON.stringify(x.tab('Thiet-bi')); [m1, m2, may].forEach(s => assert(!t.includes(s))); assert(!JSON.stringify(S()).includes(may));
   for (let i = 0; i < 25; i++) dk('11111111'); ma(dk('11111111'), 'THU_LAI_SAU'); delete x.k.cache.SAI;
 });
@@ -87,7 +71,7 @@ assert.deepStrictEqual(x.nhatKy, []); console.log('Máy chủ chấm công: đ�
 
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright'), O = (process.env.ANH || fs.mkdtempSync(path.join(os.tmpdir(), 'pefso-anh-'))) + path.sep; console.log('Ảnh chụp:', O);
 (async () => {
-  gioThu = null; const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--lang=vi-VN'] }), loi = [];
+  thoiGianThat(); const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--lang=vi-VN'] }), loi = [];
   const D = path.join(__dirname, '../docs'), KIEU = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', pdf: 'application/pdf' }, G = 'https://pefso.test/demo/';
   async function trang(y, w, hh, o) {
     const c = await b.newContext({ viewport: { width: w, height: hh }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', serviceWorkers: 'block', permissions: ['geolocation'], geolocation: { latitude: HO.lat, longitude: HO.lng, accuracy: 12 }, ...o }), g = await c.newPage(); g.setDefaultTimeout(8000); g.dem = { app: 0, cham: 0 };
