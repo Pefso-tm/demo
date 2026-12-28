@@ -85,7 +85,7 @@
   function tai(giuTrang) {
     if (!giuTrang) goc.innerHTML = '<div class="vao dan"><div class="the"><img src="logo.png" alt="PEFSO"><p>Đang tải dữ liệu…</p></div></div>';
     // Hai phần tải cùng lúc cho nhanh; đang mở trang Gia công thì tải luôn phần đó.
-    var cho = goi('taiDuLieu', { phan: 'chinh' }), chi = goi('taiChi'); if (!giuTrang) { CC.quen(); GC.quen(); if (duong()[0] === 'giacong' && !vaiThu) GC.truoc(); }
+    var cho = goi('taiDuLieu', { phan: 'chinh' }), chi = goi('taiChi'); if (!giuTrang) { CC.quen(); GC.quen(); if (duong()[0] === 'giacong' && !vaiThu) GC.truoc(); if (duong()[0] === 'chamcong') CC.truoc(); }
     return Promise.all([cho, chi]).then(function (k) { var d = Object.assign(k[0], k[1]); if (vaiThu && d.nguoi.vaiTro !== vaiThu.split(':')[0]) { vaiThu = ''; bao('Máy chủ chưa có chức năng xem thử. Cần cập nhật Code.gs lên bản 1.3.', true); } D = d; if (giuTrang || !D.giaCong) GC.quen(); if (giuTrang) CC.quen(); ve(); if (D.giaCong) GC.truoc(); if (giuTrang) bao('Đã tải dữ liệu mới nhất.'); }, function (e) {
       if (e.ma === 'HET_PHIEN' || e.ma === 'KHONG_CO_QUYEN') { phien(''); D = null; manDangNhap(e.message); }
       else if (giuTrang) bao(e.message, true);
@@ -97,7 +97,7 @@
   var GC = window.PEFSO_GIA_CONG({ taiFile: function (ten, f) { return Promise.resolve(window.PEFSO_TAI_FILE ? window.PEFSO_TAI_FILE(ten, f) : taiFile(ten, f)); }, h: h, $: $, $$: $$, tim: tim, so: so, tien: tien, ngay: ngay, cachNgay: cachNgay, luaChon: luaChon, bao: bao, goi: goi, luu: luu, xuLyLoi: xuLyLoi, hoi: hoi, dau: dau, khongThay: khongThay, duong: duong, di: di, hopChon: hopChon, truong: truong, truongChon: truongChon, layGiaTri: layGiaTri, theoDoi: theoDoi, nhapNhanh: nhapNhanh, coGC: function () { return !!(D && D.giaCong); } });
 
   /* Mục Chấm công nằm ở cham-cong.js, có máy chủ riêng. Chưa có địa chỉ máy chủ đó thì ẩn mục này. */
-  var CC = window.PEFSO_CHAM_CONG({ h: h, $: $, $$: $$, so: so, ngay: ngay, dau: dau, truong: truong, luaChon: luaChon, bao: bao, goi: goi, xuLyLoi: xuLyLoi, hoi: hoi, hopThoai: hopThoai, khongThay: khongThay, duong: duong, di: di, layGiaTri: layGiaTri, nhapNhanh: nhapNhanh, diaChi: function () { return CH.API_CHAM; }, co: coCham, taiFile: function (ten, f) { return Promise.resolve(window.PEFSO_TAI_FILE ? window.PEFSO_TAI_FILE(ten, f) : taiFile(ten, f)); } });
+  var CC = window.PEFSO_CHAM_CONG({ h: h, $: $, $$: $$, so: so, ngay: ngay, dau: dau, truong: truong, luaChon: luaChon, bao: bao, goi: goi, xuLyLoi: xuLyLoi, hoi: hoi, hopThoai: hopThoai, khongThay: khongThay, duong: duong, di: di, layGiaTri: layGiaTri, nhapNhanh: nhapNhanh, truongChon: truongChon, dsPO: function () { return D.don.filter(function (x) { return !daHuy(x) && x['Trạng thái'] !== 'Báo giá' && x['Trạng thái'] !== 'Đóng'; }).map(function (x) { return x['PO khách'] ? x['PO khách'] + ' (' + x['Số'] + ')' : x['Số']; }); }, diaChi: function () { return CH.API_CHAM; }, co: coCham, taiFile: function (ten, f) { return Promise.resolve(window.PEFSO_TAI_FILE ? window.PEFSO_TAI_FILE(ten, f) : taiFile(ten, f)); } });
   function coCham() { return !!(D && CH.API_CHAM && coVaiTro('CEO', 'SANXUAT')); }
 
   /* ----- Khung và điều hướng ----- */

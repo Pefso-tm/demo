@@ -68,6 +68,8 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Giờ lấy theo máy chủ. Tab `Cham` chỉ thêm dòng, không sửa giờ; sửa giờ là dòng mới ở `Sua-gio`, có người duyệt và nhật ký. Quản lý không tự duyệt giờ của mình (so theo `Email` trong `Nhan-vien`). Nhật ký chỉ CEO xem.
 - Không lưu tọa độ của nhân viên, chỉ lưu khoảng cách tới cổng. Xa cổng hoặc không có vị trí thì vẫn ghi, chờ quản lý xem.
 - Giờ làm ngày nghỉ tuần (`nghi`) và phút ngoài giờ (`ngoai`) để riêng, không cộng vào `gio`, vì hệ số lương khác. Thêm máy quét tại cổng thì gọi `ghiCham()` với `Cách chấm` khác.
+- Tăng ca (máy chủ chấm công 1.1.0): chỉ tính phần giờ có chấm thật, ngoài khung làm việc, nằm trong khoảng đã duyệt ở tab `Tang-ca`, tổng từ `TC_TOI_THIEU` (60) phút trở lên. Duyệt phải có từ giờ, đến giờ, PO, công việc; chưa giải trình thì không tính. Chủ nhật cũng phải duyệt. Bỏ thì đổi trạng thái, không xóa dòng. Xem `tinhTC()`.
+- Ngày lễ ở tab `Ngay-le`, chỉ CEO đặt; không tính là vắng, giờ đi làm để riêng (`tcLe`). App chỉ ghi giờ, chưa nhân hệ số, chưa tính tiền.
 - Mức lương từng người chưa có trong app. Khi làm phần lương thì để file riêng, chỉ CEO xem, không để trong file chấm công.
 
 ## Giao diện

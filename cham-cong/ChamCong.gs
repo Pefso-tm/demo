@@ -3,17 +3,19 @@
  * Chỉ mở file Pefso_Cham-cong do caiDatChamCong() tạo. Không đọc được đơn hàng, khách, tiền.
  * Hai loại người gọi: điện thoại nhân viên đã đăng ký (khóa "may"), và CEO, Quản lý sản xuất từ app (khóa "ql", đổi từ vé dùng một lần do Code.gs cấp).
  */
-var PHIEN_BAN = '1.0.1';
+var PHIEN_BAN = '1.1.0';
 var MAY_CHU_APP = 'https://script.google.com/macros/s/AKfycbyj3vbFxgEn6CWJMPE0d-Tw1i7WklzgRTWkQx79JYRSFBya4qBBQPvaPAX3Ws6yGv_O/exec'; // địa chỉ máy chủ của app, giống API_URL trong docs/config.js
 var BANG = {
   nv: ['Nhan-vien', ['Mã NV', 'Tên', 'Bộ phận', 'Email', 'Trạng thái', 'Ngày tạo', 'Người tạo']],
   may: ['Thiet-bi', ['Mã NV', 'Dấu mã đăng ký', 'Hết hạn mã', 'Dấu khóa', 'Dấu máy', 'Tên máy', 'Trạng thái', 'Lúc gắn', 'Lúc đồng ý', 'Người cấp']],
   cham: ['Cham', ['Mã', 'Ngày', 'Lúc', 'Mã NV', 'Loại', 'Cổng', 'Cách cổng (m)', 'Sai số (m)', 'Vị trí', 'Cách chấm', 'Xem lại', 'Người xem', 'Lúc xem', 'Ghi chú']],
   sua: ['Sua-gio', ['Số', 'Ngày', 'Mã NV', 'Vào mới', 'Ra mới', 'Lý do', 'Người đề nghị', 'Lúc đề nghị', 'Trạng thái', 'Vào cũ', 'Ra cũ', 'Người duyệt', 'Lúc duyệt', 'Ý kiến']],
+  tc: ['Tang-ca', ['Số', 'Ngày', 'Mã NV', 'Từ', 'Đến', 'PO', 'Công việc', 'Trạng thái', 'Người duyệt', 'Lúc duyệt', 'Lý do bỏ', 'Người bỏ', 'Lúc bỏ']],
+  le: ['Ngay-le', ['Ngày', 'Tên', 'Trạng thái', 'Người ghi', 'Lúc ghi']],
   tl: ['Thiet-lap', ['Muc', 'Gia_tri']],
   nk: ['Nhat-ky', ['Lúc', 'Người', 'Việc', 'Mã', 'Trước', 'Sau']]
 };
-var MAC_DINH = { VAO: '07:00', NGHI_TU: '12:00', NGHI_DEN: '13:00', RA: '17:00', NGAY_LAM: '1,2,3,4,5,6', BAN_KINH: '150', CONG_1: '', CONG_2: '' }; // NGAY_LAM: 0 là Chủ nhật. CONG_n: vĩ độ, kinh độ
+var MAC_DINH = { VAO: '07:00', NGHI_TU: '12:00', NGHI_DEN: '13:00', RA: '17:00', NGAY_LAM: '1,2,3,4,5,6', BAN_KINH: '150', TC_TOI_THIEU: '60', CONG_1: '', CONG_2: '' }; // NGAY_LAM: 0 là Chủ nhật. CONG_n: vĩ độ, kinh độ
 var GAN = 'Gần cổng', XA = 'Xa cổng', KHONG_RO = 'Không rõ vị trí', CHUA_DAT = 'Chưa đặt vị trí cổng';
 var HAN_MA = 72, PHUT_TRUNG = 3, NGAY_DE_NGHI = 31, GIU_PHIEN = 7200; // mã đăng ký dùng được 72 giờ; bấm lại trong 3 phút không ghi thêm; phiên quản lý 2 giờ
 
@@ -32,7 +34,7 @@ function doPost(e) {
   }
 }
 var VIEC_NV = { mo: function (n) { return trangNV(n); }, cham: cham, deNghi: deNghi };
-var VIEC_QL = { taiCham: taiCham, luuNV: luuNV, capMa: capMa, goMay: goMay, duyetSua: duyetSua, suaGio: suaGio, xemLai: xemLai, luuThietLap: luuThietLap, datCong: datCong, nhatKy: nhatKy };
+var VIEC_QL = { taiCham: taiCham, luuNV: luuNV, capMa: capMa, goMay: goMay, duyetSua: duyetSua, suaGio: suaGio, xemLai: xemLai, duyetTC: duyetTC, khongTC: khongTC, boTC: boTC, luuLe: luuLe, boLe: boLe, luuThietLap: luuThietLap, datCong: datCong, nhatKy: nhatKy };
 
 /* ---------- Dùng chung ---------- */
 function traLoi(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -58,6 +60,7 @@ function doc(ten, cuoi) {
   var dau = cuoi ? Math.max(2, n - cuoi + 1) : 2, v = n >= dau ? s.getRange(dau, 1, n - dau + 1, k).getValues() : [];
   return { s: s, cot: cot, dong: v.map(function (r, i) { var o = { _hang: dau + i }; cot.forEach(function (c, j) { var x = r[j]; if (x instanceof Date) { x = x.getFullYear() < 1950 ? Utilities.formatDate(x, 'Asia/Ho_Chi_Minh', 'HH:mm') : luc(x.getTime()); if (/ 00:00:00$/.test(x)) x = x.slice(0, 10); } o[c] = String(x); }); return o; }).filter(function (o) { return o[cot[0]]; }) };
 }
+function docNeuCo(ten) { try { return doc(ten).dong; } catch (e) { if (e.ma === 'THIEU_BANG') return []; throw e; } } // tab thêm ở bản sau: chưa chạy cài đặt thì nhân viên vẫn chấm được
 function them(b, g) { var h = b.s.getLastRow() + 1; if (h > b.s.getMaxRows()) b.s.insertRowsAfter(b.s.getMaxRows(), 200); b.s.getRange(h, 1, 1, b.cot.length).setValues([b.cot.map(function (c) { return chu(g[c]); })]); }
 function ghi(b, o, g) { Object.keys(g).forEach(function (c) { b.s.getRange(o._hang, b.cot.indexOf(c) + 1).setValue(chu(g[c])); o[c] = g[c]; }); }
 function khoa(ham) { var k = LockService.getScriptLock(); if (!k.tryLock(20000)) throw loi('BAN', 'Đang có nhiều người chấm. Hãy bấm lại sau vài giây.'); try { var r = ham(); SpreadsheetApp.flush(); return r; } finally { k.releaseLock(); } }
@@ -90,8 +93,8 @@ function tuMay(k) {
 /* Chỉ gửi giờ của chính người đó, 7 ngày gần đây. */
 function trangNV(n, cc) {
   var ma = n.nv['Mã NV'], nay = luc().slice(0, 10), tu = congNgay(nay, -7), tl = thietLap(), sua = doc('sua').dong.filter(function (s) { return s['Mã NV'] === ma; });
-  var ng = gopNgay((cc || doc('cham', 600)).dong.filter(function (c) { return c['Mã NV'] === ma; }), sua, tl, nay)[ma] || {}, cho = {}; sua.forEach(function (s) { if (s['Trạng thái'] === 'Chờ duyệt') cho[s['Ngày']] = true; });
-  var gan = Object.keys(ng).filter(function (d) { return d >= tu; }).sort().reverse().map(function (d) { var x = ng[d]; return { ngay: d, vao: x.vao, ra: x.ra, sua: x.sua, cho: !!cho[d], thieu: d < nay && !(x.vao && x.ra) }; });
+  var ng = gopNgay((cc || doc('cham', 600)).dong.filter(function (c) { return c['Mã NV'] === ma; }), sua, tl, nay, docNeuCo('tc'), docNeuCo('le'))[ma] || {}, cho = {}; sua.forEach(function (s) { if (s['Trạng thái'] === 'Chờ duyệt') cho[s['Ngày']] = true; });
+  var gan = Object.keys(ng).filter(function (d) { return d >= tu; }).sort().reverse().map(function (d) { var x = ng[d]; return { ngay: d, vao: x.vao, ra: x.ra, sua: x.sua, tc: x.tcThuong + x.tcNghi + x.tcLe, cho: !!cho[d], thieu: d < nay && !(x.vao && x.ra) }; });
   var h = ng[nay] || {}, phutNay = phut(luc().slice(11, 16)), giua = (phut(tl.VAO) + phut(tl.RA)) / 2;
   return { ma: ma, ten: n.nv['Tên'], homNay: nay, vao: h.vao || '', ra: h.ra || '', goiY: h.vao ? 'Ra' : phutNay < giua ? 'Vào' : 'Ra', gan: gan };
 }
@@ -129,11 +132,11 @@ function kiemSua(d) {
 
 /* ---------- Tính công ---------- */
 /* Giờ vào là lần Vào đầu tiên, giờ ra là lần Ra cuối cùng trong ngày. Bản sửa đã duyệt sau cùng thì thay giờ đã chấm. */
-function gopNgay(ds, sua, tl, nay) {
-  var kq = {}; function o(ma, d) { kq[ma] = kq[ma] || {}; return kq[ma][d] = kq[ma][d] || { vao: '', ra: '' }; }
+function gopNgay(ds, sua, tl, nay, tc, le) {
+  var kq = {}, tenLe = {}; (le || []).forEach(function (l) { if (l['Trạng thái'] === 'Áp dụng') tenLe[l['Ngày']] = l['Tên']; }); function o(ma, d) { kq[ma] = kq[ma] || {}; return kq[ma][d] = kq[ma][d] || { vao: '', ra: '' }; }
   ds.forEach(function (c) { if (c['Xem lại'] === 'Không tính') return; var x = o(c['Mã NV'], c['Ngày']), g = c['Lúc'].slice(0, 5); if (c['Loại'] === 'Vào') { if (!x.vao || g < x.vao) x.vao = g; } else if (!x.ra || g > x.ra) x.ra = g; if (c['Xem lại'] === 'Cần xem') x.canXem = true; });
   sua.filter(function (s) { return s['Trạng thái'] === 'Đã duyệt'; }).sort(function (a, b) { return a['Lúc duyệt'] + a['Số'] < b['Lúc duyệt'] + b['Số'] ? -1 : 1; }).forEach(function (s) { var x = o(s['Mã NV'], s['Ngày']); if (s['Vào mới']) x.vao = s['Vào mới']; if (s['Ra mới']) x.ra = s['Ra mới']; x.sua = true; });
-  Object.keys(kq).forEach(function (ma) { Object.keys(kq[ma]).forEach(function (d) { tinhNgay(kq[ma][d], tl, d < nay, ngayNghi(tl, d)); }); }); return kq;
+  Object.keys(kq).forEach(function (ma) { Object.keys(kq[ma]).forEach(function (d) { var x = kq[ma][d]; if (tenLe[d]) x.le = tenLe[d]; tinhNgay(x, tl, d < nay, !!tenLe[d] || ngayNghi(tl, d)); tinhTC(x, tl, (tc || []).filter(function (t) { return t['Mã NV'] === ma && t['Ngày'] === d && t['Trạng thái'] !== 'Đã bỏ'; })); }); }); return kq;
 }
 function ngayNghi(tl, d) { return tl.NGAY_LAM.split(',').indexOf(String(new Date(d + 'T00:00:00Z').getUTCDay())) < 0; }
 /* gio: giờ trong khung làm việc; ngoai: phút trước giờ vào và sau giờ ra; nghi: giờ làm ngày nghỉ tuần (Chủ nhật), để riêng vì trả hệ số khác, không cộng vào gio. */
@@ -143,6 +146,15 @@ function tinhNgay(x, tl, quaNgay, laNghi) {
   else if (quaNgay) x.thieu = !x.vao ? 'Thiếu giờ vào' : !x.ra ? 'Thiếu giờ ra' : 'Giờ ra trước giờ vào';
   if (x.vao) x.muon = Math.max(0, Math.min(phut(x.vao), R) - V);
   if (laNghi) { x.laNghi = true; x.nghi = Math.round((x.gio + x.ngoai / 60) * 100) / 100; x.gio = x.muon = x.som = x.ngoai = 0; } return x;
+}
+
+/* Tăng ca: phần giờ chấm thật nằm ngoài khung làm việc (cả ngày, trừ nghỉ trưa, nếu là ngày nghỉ hay ngày lễ) VÀ nằm trong khoảng đã duyệt. Tổng dưới mức tối thiểu thì không tính.
+   tcTho: phút có thể là tăng ca theo giờ chấm. tcChua: đủ mức tối thiểu mà chưa ai giải trình. Không ghi hệ số tiền ở đây. */
+function tinhTC(x, tl, ds) {
+  x.tcThuong = x.tcNghi = x.tcLe = x.tcTho = 0; if (!(x.vao && x.ra && x.vao < x.ra)) return; var v = phut(x.vao), r = phut(x.ra), min = Number(tl.TC_TOI_THIEU) || 60;
+  var doan = (x.laNghi ? [[v, Math.min(r, phut(tl.NGHI_TU))], [Math.max(v, phut(tl.NGHI_DEN)), r]] : [[v, Math.min(r, phut(tl.VAO))], [Math.max(v, phut(tl.RA)), r]]).filter(function (d) { return d[1] > d[0]; }), co = 0;
+  doan.forEach(function (d) { x.tcTho += d[1] - d[0]; ds.forEach(function (t) { if (t['Trạng thái'] === 'Đã duyệt') co += Math.max(0, Math.min(d[1], phut(t['Đến'])) - Math.max(d[0], phut(t['Từ']))); }); });
+  if (co >= min) x[x.le ? 'tcLe' : x.laNghi ? 'tcNghi' : 'tcThuong'] = co; if (x.tcTho >= min && !ds.length) x.tcChua = true;
 }
 
 /* ---------- CEO và Quản lý sản xuất, vào từ app ---------- */
@@ -156,15 +168,16 @@ function tuQL(k) { var q = typeof k === 'string' && k.length >= 60 && CacheServi
 function chiCEO(q) { if (q.vaiTro !== 'CEO') throw loi('KHONG_CO_QUYEN', 'Chỉ CEO làm được việc này.'); }
 function khongTuDuyet(q, n) { if (q.vaiTro !== 'CEO' && n['Email'].toLowerCase() === String(q.email).toLowerCase()) throw loi('KHONG_CO_QUYEN', 'Giờ của chính mình thì phải để CEO duyệt.'); }
 function taiCham(q, d) {
-  var l = luc(), nay = l.slice(0, 10), t = /^\d{4}-(0[1-9]|1[0-2])$/.test(d.thang || '') ? d.thang : nay.slice(0, 7), tl = thietLap(), may = doc('may').dong, cc = doc('cham').dong, sua = doc('sua').dong, nv = doc('nv').dong;
+  var l = luc(), nay = l.slice(0, 10), t = /^\d{4}-(0[1-9]|1[0-2])$/.test(d.thang || '') ? d.thang : nay.slice(0, 7), tl = thietLap(), may = doc('may').dong, cc = doc('cham').dong, sua = doc('sua').dong, nv = doc('nv').dong, tc = docNeuCo('tc'), le = docNeuCo('le'), leT = le.filter(function (x) { return x['Trạng thái'] === 'Áp dụng'; });
   function trong(x) { return x['Ngày'].slice(0, 7) === t; }
-  var kq = gopNgay(cc.filter(trong), sua.filter(trong), tl, nay), cu = gopNgay(cc.filter(function (c) { return c['Ngày'] >= congNgay(nay, -31); }), sua, tl, nay), lam = tl.NGAY_LAM.split(',');
+  var kq = gopNgay(cc.filter(trong), sua.filter(trong), tl, nay, tc, le), cu = gopNgay(cc.filter(function (c) { return c['Ngày'] >= congNgay(nay, -31); }), sua, tl, nay, tc, le), lam = tl.NGAY_LAM.split(',');
   var thieu = []; nv.forEach(function (n) { Object.keys(cu[n['Mã NV']] || {}).sort().forEach(function (d0) { var x = cu[n['Mã NV']][d0]; if (x.thieu) thieu.push({ ma: n['Mã NV'], ngay: d0, vao: x.vao, ra: x.ra, loi: x.thieu, cho: sua.some(function (s) { return s['Mã NV'] === n['Mã NV'] && s['Ngày'] === d0 && s['Trạng thái'] === 'Chờ duyệt'; }) }); }); });
-  return { vaiTro: q.vaiTro, thang: t, homNay: nay, luc: l.slice(11, 16), thietLap: tl, thieu: thieu, dangCo: cu,
+  var chuaTC = []; nv.forEach(function (n) { Object.keys(cu[n['Mã NV']] || {}).sort().forEach(function (d0) { var x = cu[n['Mã NV']][d0]; if (x.tcChua && (d0 < nay || l.slice(11, 16) > tl.RA)) chuaTC.push({ ma: n['Mã NV'], ngay: d0, vao: x.vao, ra: x.ra, phut: x.tcTho, laNghi: !!x.laNghi, le: x.le || '' }); }); });
+  return { chuaTC: chuaTC, tangCa: tc.filter(function (x) { return trong(x) || x['Ngày'] >= nay; }).map(function (x) { return { so: x['Số'], ngay: x['Ngày'], ma: x['Mã NV'], tu: x['Từ'], den: x['Đến'], po: x.PO, viec: x['Công việc'], trangThai: x['Trạng thái'], nguoi: x['Người duyệt'], luc: x['Lúc duyệt'], lyDo: x['Lý do bỏ'], nguoiBo: x['Người bỏ'] }; }), ngayLe: leT.map(function (x) { return { ngay: x['Ngày'], ten: x['Tên'] }; }).sort(function (a, b) { return a.ngay < b.ngay ? -1 : 1; }), vaiTro: q.vaiTro, thang: t, homNay: nay, luc: l.slice(11, 16), thietLap: tl, thieu: thieu, dangCo: cu,
     nv: nv.map(function (n) { var m = may.filter(function (x) { return x['Mã NV'] === n['Mã NV'] && x['Trạng thái'] === 'Đang dùng'; })[0]; return { ma: n['Mã NV'], ten: n['Tên'], boPhan: n['Bộ phận'], email: n['Email'], trangThai: n['Trạng thái'], ngayTao: n['Ngày tạo'], v: dauDong(n), may: m ? { ten: m['Tên máy'], luc: m['Lúc gắn'] } : null, choMa: !m && may.some(function (x) { return x['Mã NV'] === n['Mã NV'] && x['Trạng thái'] === 'Chờ gắn' && x['Hết hạn mã'] > l; }), homNay: (cu[n['Mã NV']] || {})[nay] || null }; }),
     cong: nv.map(function (n) { // từng người trong tháng; vang: ngày làm việc không có giờ nào
-      var g = kq[n['Mã NV']] || {}, r = { ma: n['Mã NV'], ngay: g, gio: 0, muon: 0, som: 0, ngoai: 0, nghi: 0, thieu: 0, vang: [] }; Object.keys(g).forEach(function (k) { var x = g[k]; r.gio += x.gio; r.muon += x.muon; r.som += x.som; r.ngoai += x.ngoai; r.nghi += x.nghi; if (x.thieu) r.thieu++; }); r.nghi = Math.round(r.nghi * 100) / 100; r.gio = Math.round(r.gio * 100) / 100;
-      if (n['Trạng thái'] === 'Đang làm') for (var k = t + '-01'; k.slice(0, 7) === t && k < nay; k = congNgay(k, 1)) if (!g[k] && k >= n['Ngày tạo'].slice(0, 10) && lam.indexOf(String(new Date(k + 'T00:00:00Z').getUTCDay())) >= 0) r.vang.push(k); return r;
+      var g = kq[n['Mã NV']] || {}, r = { ma: n['Mã NV'], ngay: g, gio: 0, muon: 0, som: 0, ngoai: 0, nghi: 0, thieu: 0, vang: [], ngayLe: [], tcThuong: 0, tcNghi: 0, tcLe: 0, tcChua: 0 }; Object.keys(g).forEach(function (k) { var x = g[k]; r.gio += x.gio; r.muon += x.muon; r.som += x.som; r.ngoai += x.ngoai; r.nghi += x.nghi; r.tcThuong += x.tcThuong; r.tcNghi += x.tcNghi; r.tcLe += x.tcLe; if (x.tcChua) r.tcChua += x.tcTho; if (x.thieu) r.thieu++; }); r.nghi = Math.round(r.nghi * 100) / 100; r.gio = Math.round(r.gio * 100) / 100;
+      if (n['Trạng thái'] === 'Đang làm') for (var k = t + '-01'; k.slice(0, 7) === t && k <= nay; k = congNgay(k, 1)) if (k >= n['Ngày tạo'].slice(0, 10) && lam.indexOf(String(new Date(k + 'T00:00:00Z').getUTCDay())) >= 0) { if (leT.some(function (x) { return x['Ngày'] === k; })) r.ngayLe.push(k); else if (!g[k] && k < nay) r.vang.push(k); } return r;
     }).filter(function (r) { return Object.keys(r.ngay).length || nv.some(function (n) { return n['Mã NV'] === r.ma && n['Trạng thái'] === 'Đang làm'; }); }),
     choDuyet: sua.filter(function (s) { return s['Trạng thái'] === 'Chờ duyệt'; }).map(function (s) { var x = (gopNgay(cc.filter(function (c) { return c['Mã NV'] === s['Mã NV'] && c['Ngày'] === s['Ngày']; }), sua.filter(function (y) { return y['Mã NV'] === s['Mã NV'] && y['Ngày'] === s['Ngày']; }), tl, nay)[s['Mã NV']] || {})[s['Ngày']] || {}; return { so: s['Số'], ma: s['Mã NV'], ngay: s['Ngày'], vao: s['Vào mới'], ra: s['Ra mới'], lyDo: s['Lý do'], luc: s['Lúc đề nghị'], vaoCu: x.vao || '', raCu: x.ra || '' }; }),
     canXem: cc.filter(function (c) { return c['Xem lại'] === 'Cần xem'; }).map(function (c) { return { id: c['Mã'], ma: c['Mã NV'], ngay: c['Ngày'], luc: c['Lúc'].slice(0, 5), loai: c['Loại'], viTri: c['Vị trí'], m: c['Cách cổng (m)'], ss: c['Sai số (m)'] }; }),
@@ -216,12 +229,43 @@ function xemLai(q, d) {
     var k = d.tinh === true ? 'Chấp nhận' : 'Không tính', gc = cau(d.lyDo, 300, 'lý do', d.tinh !== true); ghi(b, c, { 'Xem lại': k, 'Người xem': q.email, 'Lúc xem': luc(), 'Ghi chú': gc }); ghiNK(q.email, 'Xem lần chấm: ' + k.toLowerCase(), c['Mã'] + ' ' + c['Mã NV'], c['Ngày'] + ' ' + c['Lúc'] + ' ' + c['Loại'] + ', ' + c['Vị trí'], gc); SpreadsheetApp.flush(); return taiCham(q, d);
   });
 }
+/* Duyệt tăng ca: bắt buộc từ giờ, đến giờ, PO và công việc. Một lần duyệt cho nhiều người thì mỗi người một dòng. Bỏ thì đổi trạng thái, không xóa dòng. */
+function duyetTC(q, d) {
+  var ngay = kiemNgay(d.ngay), nay = luc().slice(0, 10), tu = gio(d.tu, 'Từ giờ'), den = gio(d.den, 'Đến giờ'), po = cau(d.po, 80, 'PO', true), viec = cau(d.viec, 300, 'công việc', true), ds = (Array.isArray(d.dsNV) ? d.dsNV : []).map(String).filter(function (x, i, a) { return a.indexOf(x) === i; }), tl = thietLap(), min = Number(tl.TC_TOI_THIEU) || 60;
+  if (!ds.length || ds.length > 100) throw loi('DU_LIEU', 'Cần chọn người tăng ca.'); if (!tu || !den || tu >= den) throw loi('DU_LIEU', 'Cần nhập từ giờ, đến giờ, và giờ sau phải lớn hơn giờ trước.'); if (viec.length < 5) throw loi('DU_LIEU', 'Hãy ghi rõ tăng ca để làm gì.');
+  if (ngay > congNgay(nay, 14) || ngay < congNgay(nay, -62)) throw loi('DU_LIEU', 'Ngày tăng ca phải trong 2 tháng trước hoặc 14 ngày tới.');
+  var a = phut(tu), b0 = phut(den), nghi = ngayNghi(tl, ngay) || docNeuCo('le').some(function (x) { return x['Ngày'] === ngay && x['Trạng thái'] === 'Áp dụng'; }), ngoai = nghi ? Math.max(0, Math.min(b0, phut(tl.NGHI_TU)) - a) + Math.max(0, b0 - Math.max(a, phut(tl.NGHI_DEN))) : Math.max(0, Math.min(b0, phut(tl.VAO)) - a) + Math.max(0, b0 - Math.max(a, phut(tl.RA)));
+  if (ngoai < min) throw loi('DU_LIEU', 'Phần ngoài giờ làm chỉ có ' + ngoai + ' phút, cần ít nhất ' + min + ' phút mới tính tăng ca.');
+  return khoa(function () {
+    var b = doc('tc'), nv = doc('nv').dong, l = luc(), so = 0, ten = [];
+    ds.forEach(function (ma) { var n = timNV(nv, ma); khongTuDuyet(q, n); if (b.dong.some(function (x) { return x['Mã NV'] === ma && x['Ngày'] === ngay && x['Trạng thái'] === 'Đã duyệt' && x['Từ'] < den && tu < x['Đến']; })) throw loi('DA_CO', n['Tên'] + ' đã có tăng ca được duyệt trùng giờ này.'); });
+    ds.forEach(function (ma) {
+      b.dong.forEach(function (x) { if (x['Mã NV'] === ma && x['Ngày'] === ngay && x['Trạng thái'] === 'Không tính') ghi(b, x, { 'Trạng thái': 'Đã bỏ', 'Lý do bỏ': 'Có giải trình mới', 'Người bỏ': q.email, 'Lúc bỏ': l }); });
+      var s = tiep(b.dong, 'Số', 'TC-', 4), g = { 'Số': s, 'Ngày': ngay, 'Mã NV': ma, 'Từ': tu, 'Đến': den, PO: po, 'Công việc': viec, 'Trạng thái': 'Đã duyệt', 'Người duyệt': q.email, 'Lúc duyệt': l }; them(b, g); b.dong.push(g); so++; ten.push(s + ' ' + ma);
+    });
+    ghiNK(q.email, 'Duyệt tăng ca', ten.join(', ').slice(0, 500), '', ngay + ' ' + tu + ' đến ' + den + ', PO ' + po + '. ' + viec); SpreadsheetApp.flush(); return taiCham(q, d);
+  });
+}
+function khongTC(q, d) { // giờ ở lại không phải tăng ca: ghi lý do để khỏi nhắc nữa
+  var ngay = kiemNgay(d.ngay), ly = cau(d.lyDo, 300, 'lý do', true);
+  return khoa(function () { var b = doc('tc'); khongTuDuyet(q, timNV(doc('nv').dong, d.ma)); if (b.dong.some(function (x) { return x['Mã NV'] === d.ma && x['Ngày'] === ngay && x['Trạng thái'] !== 'Đã bỏ'; })) throw loi('DA_DOI', 'Ngày này đã được xử lý rồi.'); var s = tiep(b.dong, 'Số', 'TC-', 4); them(b, { 'Số': s, 'Ngày': ngay, 'Mã NV': d.ma, 'Công việc': ly, 'Trạng thái': 'Không tính', 'Người duyệt': q.email, 'Lúc duyệt': luc() }); ghiNK(q.email, 'Không tính tăng ca', s + ' ' + d.ma, ngay, ly); SpreadsheetApp.flush(); return taiCham(q, d); });
+}
+function boTC(q, d) {
+  var ly = cau(d.lyDo, 300, 'lý do', true);
+  return khoa(function () { var b = doc('tc'), x = b.dong.filter(function (y) { return y['Số'] === d.so; })[0]; if (!x) throw loi('KHONG_THAY', 'Không tìm thấy dòng tăng ca này.'); if (x['Trạng thái'] === 'Đã bỏ') throw loi('DA_DOI', 'Dòng này đã bỏ rồi.'); khongTuDuyet(q, timNV(doc('nv').dong, x['Mã NV'])); var cu = x['Trạng thái']; ghi(b, x, { 'Trạng thái': 'Đã bỏ', 'Lý do bỏ': ly, 'Người bỏ': q.email, 'Lúc bỏ': luc() }); ghiNK(q.email, 'Bỏ tăng ca', x['Số'] + ' ' + x['Mã NV'], cu + ', ' + x['Ngày'] + ' ' + x['Từ'] + ' đến ' + x['Đến'], ly); SpreadsheetApp.flush(); return taiCham(q, d); });
+}
+function luuLe(q, d) {
+  chiCEO(q); var ngay = kiemNgay(d.ngay), ten = cau(d.ten, 80, 'tên ngày lễ', true);
+  return khoa(function () { var b = doc('le'), x = b.dong.filter(function (y) { return y['Ngày'] === ngay; })[0], g = { 'Tên': ten, 'Trạng thái': 'Áp dụng', 'Người ghi': q.email, 'Lúc ghi': luc() }; if (x && x['Trạng thái'] === 'Áp dụng') throw loi('DA_CO', 'Ngày này đã có trong danh sách.'); if (x) ghi(b, x, g); else { g['Ngày'] = ngay; them(b, g); } ghiNK(q.email, 'Thêm ngày lễ', ngay, '', ten); SpreadsheetApp.flush(); return taiCham(q, d); });
+}
+function boLe(q, d) { chiCEO(q); return khoa(function () { var b = doc('le'), x = b.dong.filter(function (y) { return y['Ngày'] === d.ngay && y['Trạng thái'] === 'Áp dụng'; })[0]; if (!x) throw loi('KHONG_THAY', 'Không tìm thấy ngày lễ này.'); ghi(b, x, { 'Trạng thái': 'Đã bỏ', 'Người ghi': q.email, 'Lúc ghi': luc() }); ghiNK(q.email, 'Bỏ ngày lễ', d.ngay, x['Tên'], ''); SpreadsheetApp.flush(); return taiCham(q, d); }); }
 function ghiTL(q, moi) { var b = doc('tl'), cu = thietLap(); Object.keys(moi).forEach(function (k) { if (cu[k] === moi[k]) return; var o = b.dong.filter(function (x) { return x.Muc === k; })[0]; if (o) ghi(b, o, { Gia_tri: moi[k] }); else them(b, { Muc: k, Gia_tri: moi[k] }); ghiNK(q.email, 'Đổi cài đặt chấm công', k, /^CONG/.test(k) ? (cu[k] ? 'đã đặt' : 'chưa đặt') : cu[k], /^CONG/.test(k) ? 'đặt vị trí mới' : moi[k]); }); SpreadsheetApp.flush(); }
 function luuThietLap(q, d) {
   chiCEO(q); var x = d.giaTri || {}, g = {}; [['VAO', 'Giờ vào'], ['NGHI_TU', 'Giờ nghỉ trưa'], ['NGHI_DEN', 'Giờ làm lại buổi chiều'], ['RA', 'Giờ ra']].forEach(function (k) { g[k[0]] = gio(x[k[0]], k[1]); if (!g[k[0]]) throw loi('DU_LIEU', 'Cần nhập ' + k[1].toLowerCase() + '.'); });
   if (!(g.VAO < g.NGHI_TU && g.NGHI_TU <= g.NGHI_DEN && g.NGHI_DEN < g.RA)) throw loi('DU_LIEU', 'Các mốc giờ phải theo thứ tự trong ngày.');
   var ng = String(x.NGAY_LAM || '').split(',').filter(function (k, i, a) { return /^[0-6]$/.test(k) && a.indexOf(k) === i; }).sort(); if (!ng.length) throw loi('DU_LIEU', 'Cần chọn ít nhất một ngày làm.'); g.NGAY_LAM = ng.join(',');
   var bk = Number(x.BAN_KINH); if (!(bk >= 50 && bk <= 1000)) throw loi('DU_LIEU', 'Bán kính từ 50 đến 1000 mét.'); g.BAN_KINH = String(Math.round(bk));
+  if (x.TC_TOI_THIEU !== undefined) { var tt = Number(x.TC_TOI_THIEU); if (!(tt >= 1 && tt <= 240)) throw loi('DU_LIEU', 'Tăng ca tối thiểu từ 1 đến 240 phút.'); g.TC_TOI_THIEU = String(Math.round(tt)); }
   return khoa(function () { ghiTL(q, g); return taiCham(q, d); });
 }
 function datCong(q, d) {
