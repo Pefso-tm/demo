@@ -4,7 +4,7 @@
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
  * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong().
  */
-var PHIEN_BAN = '1.9.0';
+var PHIEN_BAN = '1.10.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -59,7 +59,8 @@ var BANG = {
   nhatKy: { file: 'SHEET_CH', tab: 'Nhat_ky' },
   gcSoCu: { file: 'SHEET_GC', tab: 'So-cu' }, gcBangCu: { file: 'SHEET_GC', tab: 'Bang-cu' }, gcLuot: { file: 'SHEET_GC', tab: 'Luot' }, gcKhoan: { file: 'SHEET_GC', tab: 'Khoan-khac' }, gcChot: { file: 'SHEET_GC', tab: 'Bang-thang' }, gcXuat: { file: 'SHEET_GC', tab: 'Xuat-CK' },
   gcGiaiThich: { file: 'SHEET_GC', tab: 'Giai-thich' }, gcThayDoi: { file: 'SHEET_GC', tab: 'Thay-doi' }, gcDongBo: { file: 'SHEET_GC', tab: 'Dong-bo' }, gcThietLap: { file: 'SHEET_GC', tab: 'Thiet-lap' },
-  luChuc: { file: 'SHEET_LUONG', tab: 'Chuc-danh' }, luThang: { file: 'SHEET_LUONG', tab: 'Thang-luong' }, luMuc: { file: 'SHEET_LUONG', tab: 'Muc-luong' }, luCong: { file: 'SHEET_LUONG', tab: 'Cong-thang' }, luNhap: { file: 'SHEET_LUONG', tab: 'Nhap-thang' }, luChot: { file: 'SHEET_LUONG', tab: 'Bang-luong' }, luThietLap: { file: 'SHEET_LUONG', tab: 'Thiet-lap' }
+  luChuc: { file: 'SHEET_LUONG', tab: 'Chuc-danh' }, luThang: { file: 'SHEET_LUONG', tab: 'Thang-luong' }, luMuc: { file: 'SHEET_LUONG', tab: 'Muc-luong' }, luCong: { file: 'SHEET_LUONG', tab: 'Cong-thang' }, luNhap: { file: 'SHEET_LUONG', tab: 'Nhap-thang' }, luChot: { file: 'SHEET_LUONG', tab: 'Bang-luong' }, luThietLap: { file: 'SHEET_LUONG', tab: 'Thiet-lap' },
+  luTK: { file: 'SHEET_LUONG', tab: 'Tai-khoan' }, luXuat: { file: 'SHEET_LUONG', tab: 'Xuat-CK' }
 };
 // Cột được gửi về app. Cột không có ở đây thì không vai trò nào nhận được qua app.
 var COT = {
@@ -101,7 +102,8 @@ var COT = {
   luMuc: ['Mã NV', 'Từ tháng', 'Loại', 'Chức danh', 'Bậc', 'Mức lương', 'Xăng xe', 'Điện thoại', 'KPI tối đa', 'Đóng BH', 'Cách tính thuế', 'Người phụ thuộc', 'Người ghi', 'Lúc ghi'],
   luCong: ['Khóa', 'Tháng', 'Mã NV', 'Tên', 'Công', 'Giờ quá chuẩn', 'Tăng ca thường', 'Tăng ca nghỉ', 'Tăng ca lễ', 'Tăng ca chưa duyệt', 'Ngày lễ', 'Ngày thiếu giờ', 'Ngày không chấm', 'Chờ duyệt', 'Lúc lấy'],
   luNhap: ['Khóa', 'Tháng', 'Mã NV', 'Nghỉ có lương', 'Công tác', 'Nghỉ BHXH', 'TC1', 'TC2', 'TC3', 'TC4', 'TC5', 'Không xét KPI', 'Tiền làm tại nhà', 'Thưởng khác', 'Điều chỉnh', 'Tạm ứng', 'Ghi chú', 'Người ghi', 'Lúc ghi'],
-  luChot: ['Khóa', 'Tháng', 'Mã NV', 'Tên', 'Lương theo công', 'Tăng ca', 'Hỗ trợ', 'Thưởng KPI', 'Khoản khác', 'Tổng thu nhập', 'Bảo hiểm', 'Thuế', 'Tạm ứng', 'Thực nhận', 'BH công ty đóng', 'Chi tiết', 'Ngày chốt', 'Người chốt'], luThietLap: ['Muc', 'Gia_tri']
+  luChot: ['Khóa', 'Tháng', 'Mã NV', 'Tên', 'Lương theo công', 'Tăng ca', 'Hỗ trợ', 'Thưởng KPI', 'Khoản khác', 'Tổng thu nhập', 'Bảo hiểm', 'Thuế', 'Tạm ứng', 'Thực nhận', 'BH công ty đóng', 'Chi tiết', 'Ngày chốt', 'Người chốt'], luThietLap: ['Muc', 'Gia_tri'],
+  luTK: ['Mã NV', 'Cách nhận', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản', 'Ủy quyền', 'Người ghi', 'Lúc ghi'], luXuat: ['Khóa', 'Tháng', 'Mã NV', 'Số tiền', 'Ngân hàng', 'Bốn số cuối', 'Lúc xuất', 'Người xuất']
 };
 var COT_THEO_VAI_TRO = {
   SANXUAT: {
@@ -135,7 +137,7 @@ function doPost(e) {
   }
 }
 // Việc chỉ đọc: mỗi tab đọc một lần rồi dùng lại trong lần gọi đó. Việc có ghi thì luôn đọc mới.
-var CHI_DOC = ['taiDuLieu', 'taiChi', 'taiGiaCong', 'luotGiaCong', 'taiLuong'], NHO = null, TT = {}, DO = { mo: 0, doc: 0 }; // DO: thời gian mở file và đọc Sheet, để biết chậm ở đâu
+var CHI_DOC = ['taiDuLieu', 'taiChi', 'taiGiaCong', 'luotGiaCong', 'taiLuong', 'xemCKLuong'], NHO = null, TT = {}, DO = { mo: 0, doc: 0 }; // DO: thời gian mở file và đọc Sheet, để biết chậm ở đâu
 var HANH_DONG = { veChamCong: veChamCong, taiDuLieu: taiDuLieu, taiChi: taiChi, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
   luuNCC: luuNCC, duyetNCC: duyetNCC, xoaNCC: xoaNCC, xemTaiKhoan: xemTaiKhoan, luuDeNghi: luuDeNghi, duyetChi: duyetChi, huyDeNghi: huyDeNghi, ghiChi: ghiChi, huyChi: huyChi, luuCoDinh: luuCoDinh, doiCoDinh: doiCoDinh, lapKyCoDinh: lapKyCoDinh, taiChungTu: taiChungTu, xemChungTu: xemChungTu, huyChungTu: huyChungTu,
   dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };

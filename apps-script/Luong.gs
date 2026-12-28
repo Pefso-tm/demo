@@ -1,19 +1,21 @@
 /**
  * PEFSO App: phân hệ lương. Phải nằm cùng dự án Apps Script với Code.gs vì dùng chung hàm đọc, ghi, khóa, nhật ký.
- * Dữ liệu ở file riêng Pefso_Luong (SHEET_LUONG), do caiDatLuong() tạo. CHỈ CEO dùng, chặn ở luQuyen().
+ * Dữ liệu ở file riêng Pefso_Luong (SHEET_LUONG), do caiDatLuong() tạo.
+ * CEO làm được mọi việc, chặn ở luQuyen(). Kế toán chỉ xem bảng lương và phiếu lương, chặn ở luXem(): không nhập, không chốt, không thấy tài khoản nhận lương.
  * Mức tiền của công ty (thang lương, hỗ trợ, thưởng, từng người) chỉ nằm trong file Sheet. Kho mã công khai: không ghi các số đó vào đây.
  * Giờ công lấy từ máy chủ chấm công bằng vé dùng một lần, chép vào tab Cong-thang rồi mới tính. Số nào tính ra được thì không lưu, trừ lúc chốt.
  */
-var HANH_DONG_LUONG = { taiLuong: taiLuong, layCongLuong: layCongLuong, luuMucLuong: luuMucLuong, luuNhapLuong: luuNhapLuong, chotLuong: chotLuong, moLuong: moLuong };
-var LU_TAB = ['luChuc', 'luThang', 'luMuc', 'luCong', 'luNhap', 'luChot', 'luThietLap'];
+var HANH_DONG_LUONG = { taiLuong: taiLuong, layCongLuong: layCongLuong, luuMucLuong: luuMucLuong, luuNhapLuong: luuNhapLuong, chotLuong: chotLuong, moLuong: moLuong, luuTKLuong: luuTKLuong, xemCKLuong: xemCKLuong, xuatCKLuong: xuatCKLuong };
+var LU_TAB = ['luChuc', 'luThang', 'luMuc', 'luCong', 'luNhap', 'luChot', 'luThietLap', 'luTK', 'luXuat'];
 var LU_MAY_CHU_CONG = 'https://script.google.com/macros/s/AKfycbxTKjx77KGrAC484_3vSoMijQOUexJHTra-p0Wvq8KKaZcOE8s4DBb74cdpDfGYwHupWA/exec'; // trùng API_CHAM trong docs/config.js
-var LU_LOAI = ['Chính thức', 'Thử việc', 'Thời vụ'], LU_THUE = ['Lũy tiến', 'Khấu trừ 10%', 'Cam kết 08'], LU_DIEM = [60, 80, 90, 100];
+var LU_LOAI = ['Chính thức', 'Thử việc', 'Thời vụ'], LU_THUE = ['Lũy tiến', 'Khấu trừ 10%', 'Cam kết 08'], LU_DIEM = [60, 80, 90, 100], LU_NHAN = ['Chuyển khoản', 'Tiền mặt'];
 // Hệ số và mức theo luật, sửa ở tab Thiet-lap. AN_CA là mức của công ty nên để 0, điền trong Sheet.
 var LU_THIET_LAP = { GIO_CONG: 8, HS_THUONG: 2, HS_NGHI: 2, HS_LE: 3, THU_VIEC: 85, AN_CA: 0, AN_CA_MIEN_THUE: 1200000, BHXH_BHYT_NLD: 9.5, BHTN_NLD: 1, BHXH_BHYT_DN: 20.5, BHTN_DN: 1, KPCD_DN: 2, TRAN_BHXH: 50600000, TRAN_BHTN: 114000000, GIAM_TRU: 15500000, NGUOI_PHU_THUOC: 6200000, NGUONG_KHAU_TRU: 5000000, KPI_TOI_THIEU: 70, TC_TOI_DA_THANG: 40 };
 var LU_BIEU_THUE = [[10e6, 5], [30e6, 10], [60e6, 20], [100e6, 30], [Infinity, 35]]; // phần thu nhập tính thuế tháng đến mức này thì chịu tỷ lệ này
 
 function luQuyen(nguoi) { can(nguoi, ['CEO']); }
-function luBat(nguoi) { return nguoi.vaiTro === 'CEO' && !!PropertiesService.getScriptProperties().getProperty('SHEET_LUONG'); }
+function luXem(nguoi) { can(nguoi, ['CEO', 'KETOAN']); }
+function luBat(nguoi) { return ['CEO', 'KETOAN'].indexOf(nguoi.vaiTro) >= 0 && !!PropertiesService.getScriptProperties().getProperty('SHEET_LUONG'); }
 function luSo(v) { var n = typeof v === 'number' ? v : Number(String(v == null ? '' : v).trim() || 0); return isFinite(n) ? n : 0; }
 function luTron(n) { return Math.round(n + 1e-6); }
 function luTron2(n) { return Math.round((n + 1e-9) * 100) / 100; }
@@ -79,10 +81,11 @@ function luThang(t) {
 function luTong(ds) { return ds.reduce(function (s, x) { return s + (x.kq ? x.kq.nhan : 0); }, 0); }
 function luLoc(ten, o) { if (!o) return null; var r = {}; COT[ten].forEach(function (c) { r[c] = o[c] === undefined ? '' : o[c]; }); return r; }
 function taiLuong(nguoi, d) {
-  luQuyen(nguoi); var nay = homNay().slice(0, 7), t = d.thang ? kiemKy(d.thang, 'Tháng') : nay, k = luThang(t);
-  return { thang: t, thangNay: nay, chuan: k.chuan, chot: k.chot, thietLap: k.tl, loai: LU_LOAI, thue: LU_THUE, tong: luTong(k.ds), layLuc: k.ds.length ? k.ds[0].cong['Lúc lấy'] || '' : '',
+  luXem(nguoi); var nay = homNay().slice(0, 7), t = d.thang ? kiemKy(d.thang, 'Tháng') : nay, k = luThang(t), kq = { thang: t, thangNay: nay, chuan: k.chuan, chot: k.chot, thietLap: k.tl, loai: LU_LOAI, thue: LU_THUE, tong: luTong(k.ds), layLuc: k.ds.length ? k.ds[0].cong['Lúc lấy'] || '' : '',
     ds: k.ds.map(function (x) { return { ma: x.ma, ten: x.ten, cong: luLoc('luCong', x.cong), muc: x.muc ? luLoc('luMuc', x.muc) : null, nhap: luLoc('luNhap', x.nhap), vN: x.vN, vM: x.vM, kq: x.kq }; }),
     chucDanh: docBang('luChuc').dong.map(function (x) { return luLoc('luChuc', x); }), thangLuong: docBang('luThang').dong.map(function (x) { return luLoc('luThang', x); }) };
+  if (nguoi.vaiTro === 'CEO') { var tk = docBang('luTK').dong; kq.ds.forEach(function (x) { x.tk = luTKGon(luTKCua(tk, x.ma)); }); kq.nganHang = NGAN_HANG; kq.daXuat = luDaXuat(t).length; }
+  return kq;
 }
 function luChuaChot(t) { if (luDaChot(t).length) throw loi('DA_CHOT', 'Lương tháng này đã chốt. Hãy mở lại tháng rồi mới sửa.'); }
 
@@ -146,8 +149,57 @@ function chotLuong(nguoi, d) {
   });
 }
 function moLuong(nguoi, d) {
-  luQuyen(nguoi); var t = kiemKy(d.thang, 'Tháng'), ly = canLyDo(d.lyDo, 'mở lại tháng');
-  return khoa(function () { var b = docBang('luChot'), ds = b.dong.filter(function (c) { return c['Tháng'] === t; }); if (!ds.length) throw loi('KHONG_THAY', 'Tháng này chưa chốt.'); if (b.dong.some(function (c) { return c['Tháng'] > t; })) throw loi('DU_LIEU', 'Đã chốt tháng sau. Hãy mở lại tháng mới nhất trước.'); ds.map(function (c) { return c._hang; }).sort(function (x, y) { return y - x; }).forEach(function (h) { b.s.deleteRow(h); }); ghiNhatKy(nguoi, 'Mở lại lương', t, '', ly); SpreadsheetApp.flush(); return taiLuong(nguoi, { thang: t }); });
+  luQuyen(nguoi); var t = kiemKy(d.thang, 'Tháng'), ly = canLyDo(d.lyDo, 'mở lại tháng'), xuat = 0;
+  return khoa(function () { var b = docBang('luChot'), ds = b.dong.filter(function (c) { return c['Tháng'] === t; }); if (!ds.length) throw loi('KHONG_THAY', 'Tháng này chưa chốt.'); if (b.dong.some(function (c) { return c['Tháng'] > t; })) throw loi('DU_LIEU', 'Đã chốt tháng sau. Hãy mở lại tháng mới nhất trước.'); xuat = luDaXuat(t).length; if (xuat && d.lai !== true) throw loi('DA_XUAT', 'Tháng này đã xuất file chuyển khoản, có thể đã trả lương. Hãy tải lại trang rồi xác nhận mở lại.'); ds.map(function (c) { return c._hang; }).sort(function (x, y) { return y - x; }).forEach(function (h) { b.s.deleteRow(h); }); ghiNhatKy(nguoi, 'Mở lại lương', t, '', ly + (xuat ? ' (tháng đã xuất file chuyển khoản)' : '')); SpreadsheetApp.flush(); return taiLuong(nguoi, { thang: t }); });
+}
+
+/* ---------- Tài khoản nhận lương và file chuyển khoản, chỉ CEO ----------
+ * Tab Tai-khoan chỉ thêm dòng, dòng cuối của mỗi người là dòng đang dùng. Số đầy đủ chỉ rời máy chủ qua xuatCKLuong(), của người được chọn.
+ * App không chuyển tiền: tab Xuat-CK chỉ cho biết đã xuất file, không cho biết đã trả. */
+function luTKCua(ds, ma) { var kq = null; ds.forEach(function (x) { if (x['Mã NV'] === ma) kq = x; }); return kq; }
+function luTKGon(x) { return x ? { cach: x['Cách nhận'], nganHang: x['Ngân hàng'], duoi: String(x['Số tài khoản']).slice(-4), chu: x['Chủ tài khoản'], uyQuyen: x['Ủy quyền'] === 'Có', luc: String(x['Lúc ghi']).slice(0, 10), v: phienBanDong('luTK', x) } : null; }
+function luDaXuat(t) { return docBang('luXuat').dong.filter(function (x) { return x['Tháng'] === t; }); }
+function luTenGon(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/\s+/g, ' ').trim().toUpperCase(); }
+function luuTKLuong(nguoi, d) {
+  luQuyen(nguoi); var cach = trongDS(d.cach, LU_NHAN, 'cách nhận lương'), g = cach === LU_NHAN[0] ? docTK(d) : { Ngan_hang: '', So_tai_khoan: '', Chu_tai_khoan: '' };
+  if (!g) throw loi('DU_LIEU', 'Cần nhập đủ ngân hàng, số tài khoản và chủ tài khoản.'); if (g.So_tai_khoan.length > 25) throw loi('DU_LIEU', 'Số tài khoản dài quá, mẫu Sacombank chỉ nhận tới 25 ký tự.');
+  return khoa(function () {
+    var ma = luNV(d.nv), b = docBang('luTK'), cu = luTKCua(b.dong, ma), ten = docBang('luCong').dong.filter(function (c) { return c['Mã NV'] === ma; }).pop()['Tên'], khac = g.So_tai_khoan && luTenGon(ten) !== luTenGon(g.Chu_tai_khoan);
+    if ((cu ? phienBanDong('luTK', cu) : '') !== (d.v || '')) throw loi('DA_DOI', 'Tài khoản vừa được sửa ở máy khác. Hãy tải lại.');
+    if (khac && d.uyQuyen !== 'Có') throw loi('CAN_UY_QUYEN', 'Tên chủ tài khoản khác tên nhân viên. Chỉ lưu được khi đã có giấy ủy quyền nhận tiền.');
+    themDong(b, { 'Mã NV': chu(ma), 'Cách nhận': cach, 'Ngân hàng': chu(g.Ngan_hang), 'Số tài khoản': chu(g.So_tai_khoan), 'Chủ tài khoản': chu(g.Chu_tai_khoan), 'Ủy quyền': khac ? 'Có' : '', 'Người ghi': chu(nguoi.email), 'Lúc ghi': chu(Utilities.formatDate(new Date(), MUI_GIO, 'yyyy-MM-dd HH:mm:ss')) });
+    function noi(x, s) { return x === LU_NHAN[1] ? x : cheTK(s); }
+    ghiNhatKy(nguoi, 'Đặt tài khoản nhận lương', ma, cu ? noi(cu['Cách nhận'], cu['Số tài khoản']) : '', noi(cach, g.So_tai_khoan) + (khac ? ', có giấy ủy quyền' : '')); SpreadsheetApp.flush(); return taiLuong(nguoi, { thang: d.thang });
+  });
+}
+function luDanhSachCK(t) {
+  var chot = luDaChot(t), tk = docBang('luTK').dong, da = {}, dung = {}; if (!chot.length) throw loi('CHUA_CHOT', 'Tháng này chưa chốt. Chốt xong mới xuất được file chuyển khoản.');
+  luDaXuat(t).forEach(function (x) { (da[x['Mã NV']] = da[x['Mã NV']] || []).push({ luc: String(x['Lúc xuất']), tien: luSo(x['Số tiền']) }); });
+  var ds = chot.filter(function (c) { return luSo(c['Thực nhận']) > 0; }).map(function (c) {
+    var ma = c['Mã NV'], a = luTKCua(tk, ma), r = { ma: ma, ten: c['Tên'], tien: luSo(c['Thực nhận']), da: da[ma] || [], khong: '', nhac: [], tk: luTKGon(a) };
+    if (!a) r.khong = 'Chưa có số tài khoản'; else if (a['Cách nhận'] === LU_NHAN[1]) { r.khong = 'Nhận tiền mặt'; r.tienMat = true; } else { r.so_ = a; (dung[a['Số tài khoản']] = dung[a['Số tài khoản']] || []).push(r); }
+    if (r.da.length) r.nhac.push(r.da[r.da.length - 1].tien === r.tien ? 'Đã xuất file trước đó' : 'Đã xuất file trước đó với số tiền khác'); return r;
+  });
+  Object.keys(dung).forEach(function (s) { if (dung[s].length > 1) dung[s].forEach(function (r) { r.nhac.push('Chung số tài khoản với ' + dung[s].filter(function (y) { return y !== r; }).map(function (y) { return y.ten; }).join(', ')); }); });
+  return ds;
+}
+function xemCKLuong(nguoi, d) { luQuyen(nguoi); return { ds: luDanhSachCK(kiemKy(d.thang, 'Tháng')).map(function (r) { delete r.so_; return r; }) }; }
+function xuatCKLuong(nguoi, d) {
+  luQuyen(nguoi); var t = kiemKy(d.thang, 'Tháng'), chon = Array.isArray(d.chon) ? d.chon : []; if (!chon.length) throw loi('DU_LIEU', 'Chưa chọn người nào.');
+  return khoa(function () {
+    var ds = {}, co = {}, tong = 0; luDanhSachCK(t).forEach(function (r) { ds[r.ma] = r; });
+    var ra = chon.map(function (c) {
+      var r = c && cuaMinh(ds, c.ma) ? ds[c.ma] : null; if (!r || co[r.ma]) throw loi('DU_LIEU', 'Danh sách người không đúng. Hãy tải lại trang.'); co[r.ma] = true;
+      if (r.khong) throw loi('KHONG_XUAT', r.ten + ': ' + r.khong + '.');
+      if (r.tien !== c.tien || r.tk.v !== c.tk) throw loi('DA_DOI', 'Số tiền hoặc tài khoản của ' + r.ten + ' vừa thay đổi. Hãy tải lại rồi kiểm tra.'); // người xuất phải thấy đúng cái đang xuất
+      if (r.da.length && d.lai !== true) throw loi('DA_XUAT', r.ten + ' đã có trong file xuất trước đó.');
+      tong += r.tien; return { ma: r.ma, ten: String(r.so_['Chủ tài khoản']), stk: String(r.so_['Số tài khoản']), nganHang: r.tk.nganHang, tien: r.tien };
+    });
+    var b = docBang('luXuat'), luc = Utilities.formatDate(new Date(), MUI_GIO, 'yyyy-MM-dd HH:mm:ss'), h = b.s.getLastRow() + 1; duCho(b.s, h, ra.length);
+    b.s.getRange(h, 1, ra.length, b.cot.length).setValues(ra.map(function (x) { var o = { 'Khóa': t + '|' + x.ma, 'Tháng': chu(t), 'Mã NV': chu(x.ma), 'Số tiền': x.tien, 'Ngân hàng': chu(x.nganHang), 'Bốn số cuối': chu(x.stk.slice(-4)), 'Lúc xuất': chu(luc), 'Người xuất': chu(nguoi.email) }; return b.cot.map(function (c) { return o[c] === undefined ? '' : o[c]; }); }));
+    ghiNhatKy(nguoi, 'Xuất file chuyển khoản lương', t, '', ra.length + ' người: ' + ra.map(function (x) { return x.ma; }).join(', ') + (d.lai === true ? ' (có người xuất lại)' : '')); // không ghi số tiền
+    return { ds: ra, tong: tong };
+  });
 }
 
 /* ---------- Cài đặt: chạy tay một lần trong Apps Script, chạy lại cũng không sao ---------- */

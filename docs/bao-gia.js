@@ -72,5 +72,5 @@
       return d.output('blob');
     });
   }
-  window.PEFSO_BAO_GIA = { noiDung: noiDung, html: html, pdf: pdf };
+  window.PEFSO_BAO_GIA = { noiDung: noiDung, html: html, pdf: pdf, sanSang: sanSang };
 })();

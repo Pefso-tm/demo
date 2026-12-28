@@ -135,3 +135,4 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 @media(max-width:760px){.ben.day a[href='#/quyen'],.ben.day a[href='#/luong']{display:none}.ben.day a{font-size:11px;white-space:normal;text-align:center;line-height:1.15;letter-spacing:0;padding-left:2px;padding-right:2px}.ben.day a span{max-width:44px}}
 /* lương */
 dialog h3{margin:20px 0 6px}dialog h3+.dem{margin-bottom:10px}.cuoi+.dem{margin-top:12px}
+.phieul h3{background:#eef2f0;padding:8px 12px;margin:20px -12px 12px;font-size:16px}.phieul dl{grid-template-columns:1fr auto}.phieul dd{text-align:right}
