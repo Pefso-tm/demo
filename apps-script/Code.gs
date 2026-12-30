@@ -2,9 +2,9 @@
  * PEFSO App: phần máy chủ. Chạy trong Google Apps Script, đọc và ghi vào các file Google Sheet gốc.
  * Mã file Sheet nằm trong Script Properties, không ghi trong mã nguồn.
  * Thuộc tính cần có: SHEET_KH, SHEET_SP, SHEET_GD, SHEET_KHSX, SHEET_NCC, CLIENT_ID. SHEET_CH do hàm caiDat() tự tạo.
- * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong().
+ * Phân hệ gia công nằm ở GiaCong.gs, cài bằng caiDatGiaCong(). Giá thành ở GiaThanh.gs, cài bằng caiDatGiaThanh().
  */
-var PHIEN_BAN = '1.10.0';
+var PHIEN_BAN = '1.11.0';
 var SO_NGAY_PHIEN = 7; // đăng nhập một lần dùng được 7 ngày trên mỗi máy
 var HIEU_LUC = 30; // báo giá có hiệu lực 30 ngày nếu không có thỏa thuận riêng
 var VAI_TRO = { CEO: 'CEO', SALES: 'Sales', KETOAN: 'Kế toán', SANXUAT: 'Quản lý sản xuất' };
@@ -60,7 +60,8 @@ var BANG = {
   gcSoCu: { file: 'SHEET_GC', tab: 'So-cu' }, gcBangCu: { file: 'SHEET_GC', tab: 'Bang-cu' }, gcLuot: { file: 'SHEET_GC', tab: 'Luot' }, gcKhoan: { file: 'SHEET_GC', tab: 'Khoan-khac' }, gcChot: { file: 'SHEET_GC', tab: 'Bang-thang' }, gcXuat: { file: 'SHEET_GC', tab: 'Xuat-CK' },
   gcGiaiThich: { file: 'SHEET_GC', tab: 'Giai-thich' }, gcThayDoi: { file: 'SHEET_GC', tab: 'Thay-doi' }, gcDongBo: { file: 'SHEET_GC', tab: 'Dong-bo' }, gcThietLap: { file: 'SHEET_GC', tab: 'Thiet-lap' },
   luChuc: { file: 'SHEET_LUONG', tab: 'Chuc-danh' }, luThang: { file: 'SHEET_LUONG', tab: 'Thang-luong' }, luMuc: { file: 'SHEET_LUONG', tab: 'Muc-luong' }, luCong: { file: 'SHEET_LUONG', tab: 'Cong-thang' }, luNhap: { file: 'SHEET_LUONG', tab: 'Nhap-thang' }, luChot: { file: 'SHEET_LUONG', tab: 'Bang-luong' }, luThietLap: { file: 'SHEET_LUONG', tab: 'Thiet-lap' },
-  luTK: { file: 'SHEET_LUONG', tab: 'Tai-khoan' }, luXuat: { file: 'SHEET_LUONG', tab: 'Xuat-CK' }
+  luTK: { file: 'SHEET_LUONG', tab: 'Tai-khoan' }, luXuat: { file: 'SHEET_LUONG', tab: 'Xuat-CK' },
+  gtMua: { file: 'SHEET_GIA', tab: 'Gia-mua' }, gtCT: { file: 'SHEET_GIA', tab: 'Cong-thuc' }, gtThietLap: { file: 'SHEET_GIA', tab: 'Thiet-lap' }
 };
 // Cột được gửi về app. Cột không có ở đây thì không vai trò nào nhận được qua app.
 var COT = {
@@ -70,7 +71,7 @@ var COT = {
   nguoiDung: ['Email', 'Ten', 'Vai_tro', 'Trang_thai'],
   don: ['Số', 'Ngày', 'Mã KH', 'Số báo giá', 'Ngày giao dự kiến', 'Trạng thái', 'Tổng tiền', 'Tiền tệ', 'Incoterms', 'Nơi giao', 'Điều khoản thanh toán', 'Tỷ lệ đặt cọc (%)', 'Phí vận chuyển', 'Ngày sửa', 'Người sửa', 'Hiệu lực (ngày)', 'Duyệt giá', 'Ngày duyệt', 'PO khách', 'Ngày hủy', 'Người hủy', 'Lý do hủy',
     'Cách thu còn lại', 'Hạn đặt cọc', 'Hạn thu còn lại', 'Ngày xuất giao', 'Cho sản xuất khi chưa đủ cọc', 'Cho giao khi chưa trả đủ', 'Cho thu thiếu'],
-  donDong: ['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền'],
+  donDong: ['Số đơn', 'Dòng', 'SKU', 'Số lượng', 'Đơn giá', 'Thành tiền', 'Lý do giá thấp'],
   // Tab Giao-hang còn hai cột công thức (tiêu đề cam) SKU và Tiến độ: không khai ở đây, app không đọc và không ghi.
   giaoHang: ['Số đơn', 'Dòng', 'Đợt', 'Ngày dự kiến', 'SL dự kiến', 'Ngày giao thật', 'SL giao thật', 'Số chứng từ', 'Ghi chú', 'Ngày sửa', 'Người sửa'],
   // Mỗi lần tiền về một dòng. Ghi nhầm thì hủy phiếu, không xóa.
@@ -103,7 +104,10 @@ var COT = {
   luCong: ['Khóa', 'Tháng', 'Mã NV', 'Tên', 'Công', 'Giờ quá chuẩn', 'Tăng ca thường', 'Tăng ca nghỉ', 'Tăng ca lễ', 'Tăng ca chưa duyệt', 'Ngày lễ', 'Ngày thiếu giờ', 'Ngày không chấm', 'Chờ duyệt', 'Lúc lấy'],
   luNhap: ['Khóa', 'Tháng', 'Mã NV', 'Nghỉ có lương', 'Công tác', 'Nghỉ BHXH', 'TC1', 'TC2', 'TC3', 'TC4', 'TC5', 'Không xét KPI', 'Tiền làm tại nhà', 'Thưởng khác', 'Điều chỉnh', 'Tạm ứng', 'Ghi chú', 'Người ghi', 'Lúc ghi'],
   luChot: ['Khóa', 'Tháng', 'Mã NV', 'Tên', 'Lương theo công', 'Tăng ca', 'Hỗ trợ', 'Thưởng KPI', 'Khoản khác', 'Tổng thu nhập', 'Bảo hiểm', 'Thuế', 'Tạm ứng', 'Thực nhận', 'BH công ty đóng', 'Chi tiết', 'Ngày chốt', 'Người chốt'], luThietLap: ['Muc', 'Gia_tri'],
-  luTK: ['Mã NV', 'Cách nhận', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản', 'Ủy quyền', 'Người ghi', 'Lúc ghi'], luXuat: ['Khóa', 'Tháng', 'Mã NV', 'Số tiền', 'Ngân hàng', 'Bốn số cuối', 'Lúc xuất', 'Người xuất']
+  luTK: ['Mã NV', 'Cách nhận', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản', 'Ủy quyền', 'Người ghi', 'Lúc ghi'], luXuat: ['Khóa', 'Tháng', 'Mã NV', 'Số tiền', 'Ngân hàng', 'Bốn số cuối', 'Lúc xuất', 'Người xuất'],
+  // Giá thành, xem GiaThanh.gs. Chỉ CEO, Kế toán nhận qua taiGiaThanh; Sales chỉ nhận giá gợi ý.
+  gtMua: ['Số', 'Mã', 'Tên', 'Đơn vị', 'Giá', 'VAT (%)', 'Loại giá', 'Mã NCC', 'Áp dụng từ', 'Căn cứ', 'Trạng thái', 'Người nhập', 'Lúc nhập', 'Người duyệt', 'Lúc duyệt', 'Lý do trả'],
+  gtCT: ['Số', 'SKU', 'Nguyên liệu', 'Tiền gia công', 'Tiền khác', 'Phút công', 'Loại số', 'Ghi chú', 'Trạng thái', 'Người nhập', 'Lúc nhập', 'Người duyệt', 'Lúc duyệt', 'Lý do trả'], gtThietLap: ['Muc', 'Gia_tri']
 };
 var COT_THEO_VAI_TRO = {
   SANXUAT: {
@@ -128,6 +132,7 @@ function doPost(e) {
     var ham = Object.prototype.hasOwnProperty.call(HANH_DONG, y.action) ? HANH_DONG[y.action] : null;
     if (!ham && typeof HANH_DONG_GC !== 'undefined' && Object.prototype.hasOwnProperty.call(HANH_DONG_GC, y.action)) ham = HANH_DONG_GC[y.action]; // GiaCong.gs
     if (!ham && typeof HANH_DONG_LUONG !== 'undefined' && Object.prototype.hasOwnProperty.call(HANH_DONG_LUONG, y.action)) ham = HANH_DONG_LUONG[y.action]; // Luong.gs
+    if (!ham && typeof HANH_DONG_GIA !== 'undefined' && Object.prototype.hasOwnProperty.call(HANH_DONG_GIA, y.action)) ham = HANH_DONG_GIA[y.action]; // GiaThanh.gs
     if (!ham) throw loi('KHONG_HO_TRO', 'Máy chủ chưa có chức năng "' + y.action + '". Cần triển khai lại bản Code.gs mới nhất.');
     if (nguoi.vaiTro === 'SALES') chanKhachNguoiKhac(nguoi, y.action, y.data || {});
     var kq = ham(nguoi, y.data || {}); return traLoi({ ok: true, data: kq, ms: { tong: Date.now() - dau, mo: DO.mo, doc: DO.doc } });
@@ -137,7 +142,7 @@ function doPost(e) {
   }
 }
 // Việc chỉ đọc: mỗi tab đọc một lần rồi dùng lại trong lần gọi đó. Việc có ghi thì luôn đọc mới.
-var CHI_DOC = ['taiDuLieu', 'taiChi', 'taiGiaCong', 'luotGiaCong', 'taiLuong', 'xemCKLuong'], NHO = null, TT = {}, DO = { mo: 0, doc: 0 }; // DO: thời gian mở file và đọc Sheet, để biết chậm ở đâu
+var CHI_DOC = ['taiDuLieu', 'taiChi', 'taiGiaCong', 'luotGiaCong', 'taiLuong', 'xemCKLuong', 'taiGiaThanh', 'goiYGia', 'laiDon'], NHO = null, TT = {}, DO = { mo: 0, doc: 0 }; // DO: thời gian mở file và đọc Sheet, để biết chậm ở đâu
 var HANH_DONG = { veChamCong: veChamCong, taiDuLieu: taiDuLieu, taiChi: taiChi, luuKhach: luuKhach, luuKhachDong: luuKhachDong, giaoKhach: giaoKhach, luuSanPham: luuSanPham, luuDon: luuDon, duyetGia: duyetGia, chuyenTrangThai: chuyenTrangThai, luuPO: luuPO, huyDon: huyDon, khoiPhucDon: khoiPhucDon, luuDot: luuDot, boDot: boDot, ghiGiao: ghiGiao, ghiThu: ghiThu, huyThu: huyThu, luuHanThu: luuHanThu, duyetNgoaiLe: duyetNgoaiLe,
   luuNCC: luuNCC, duyetNCC: duyetNCC, xoaNCC: xoaNCC, xemTaiKhoan: xemTaiKhoan, luuDeNghi: luuDeNghi, duyetChi: duyetChi, huyDeNghi: huyDeNghi, ghiChi: ghiChi, huyChi: huyChi, luuCoDinh: luuCoDinh, doiCoDinh: doiCoDinh, lapKyCoDinh: lapKyCoDinh, taiChungTu: taiChungTu, xemChungTu: xemChungTu, huyChungTu: huyChungTu,
   dsNguoiDung: dsNguoiDung, luuNguoiDung: luuNguoiDung, dangXuat: dangXuat };
@@ -331,6 +336,7 @@ function taiDuLieu(nguoi, d) { // app gửi phan: 'chinh' rồi gọi riêng tai
   kq.thu = {}; don.forEach(function (o) { if (o['Trạng thái'] !== 'Báo giá' && !o['Ngày hủy']) kq.thu[o['Số']] = locThu(nguoi, tinhThu(o, theo[o['Số']] || [])); });
   if (typeof gcBat === 'function' && gcBat(nguoi)) kq.giaCong = true;
   if (typeof luBat === 'function' && luBat(nguoi)) kq.luong = true;
+  if (typeof gtXemGia === 'function') { if (gtXemGia(nguoi)) kq.giaThanh = true; if (gtBan(nguoi)) kq.goiYGia = true; }
   if (d && d.phan === 'chinh') return kq;
   var c = taiChi(nguoi); Object.keys(c).forEach(function (t) { kq[t] = c[t]; });
   return kq;
@@ -477,6 +483,8 @@ function luuDon(nguoi, d) {
       var tt = Math.round(q * g * tron) / tron; tong += tt;
       return { 'Dòng': i + 1, SKU: l.SKU, 'Số lượng': q, 'Đơn giá': g, 'Thành tiền': tt };
     });
+    var lyDo = d.dong.map(function (l) { return l['Lý do giá thấp']; }); if (typeof gtBat === 'function' && gtBat()) lyDo = gtLyDoGia(nguoi, tien, x['Mã KH'], dong, lyDo); // GiaThanh.gs
+    dong.forEach(function (l, i) { l['Lý do giá thấp'] = cau(lyDo[i], 300); });
     var phi = x['Phí vận chuyển'] === '' || x['Phí vận chuyển'] == null ? '' : so(x['Phí vận chuyển'], 'Phí vận chuyển', 0);
     var coc = x['Tỷ lệ đặt cọc (%)'] === '' || x['Tỷ lệ đặt cọc (%)'] == null ? '' : so(x['Tỷ lệ đặt cọc (%)'], 'Tỷ lệ đặt cọc', 0);
     if (coc > 100) throw loi('DU_LIEU', 'Tỷ lệ đặt cọc không quá 100%.');
@@ -504,7 +512,7 @@ function luuDon(nguoi, d) {
     }
     // Ghi dòng mới trước, xóa dòng cũ sau: nếu đứt giữa chừng thì không mất dữ liệu.
     var h = bd.s.getLastRow() + 1; duCho(bd.s, h, dong.length);
-    bd.s.getRange(h, 1, dong.length, bd.cot.length).setValues(dong.map(function (l) { l['Số đơn'] = soDon; return bd.cot.map(function (c) { return l[c] === undefined ? '' : l[c]; }); }));
+    bd.s.getRange(h, 1, dong.length, bd.cot.length).setValues(dong.map(function (l) { l['Số đơn'] = soDon; return bd.cot.map(function (c) { return l[c] === undefined ? '' : c === 'Lý do giá thấp' ? chu(l[c]) : l[c]; }); }));
     cuDong.slice().reverse().forEach(function (r) { bd.s.deleteRow(r._hang); });
     ghiNhatKy(nguoi, cu ? 'Sửa đơn' : 'Thêm đơn', soDon, cu ? JSON.stringify({ tong: cu['Tổng tiền'], dong: cuDong.map(function (r) { return [r.SKU, r['Số lượng'], r['Đơn giá']]; }) }) : '', JSON.stringify({ tong: tong, dong: dong.map(function (r) { return [r.SKU, r['Số lượng'], r['Đơn giá']]; }) }));
     return { don: locDong(nguoi, 'don', o), donDong: dong.map(function (l) { return locDong(nguoi, 'donDong', l); }) };
@@ -1151,7 +1159,7 @@ function caiDat() {
   if (!ch.getSheetByName('Cong_ty')) {
     var ct = ch.insertSheet('Cong_ty'); ct.getRange(1, 1, CONG_TY.length + 1, 2).setValues([['Muc', 'Gia_tri']].concat(CONG_TY.map(function (x) { return [x[0], chu(x[1])]; }))); ct.setFrozenRows(1);
   }
-  themCot('don'); themCot('ncc'); ['thuTien', 'deNghi', 'deNghiDon', 'chiTien', 'coDinh', 'chungTu', 'taiKhoan'].forEach(themTab);
+  themCot('don'); themCot('donDong'); themCot('ncc'); ['thuTien', 'deNghi', 'deNghiDon', 'chiTien', 'coDinh', 'chungTu', 'taiKhoan'].forEach(themTab);
   themLuaChon('sanPham', 'Category', 'PVC'); themLuaChon('khachDong', 'Dong_san_pham', 'Túi PVC');
   ['khach', 'khachDong', 'sanPham', 'don', 'donDong', 'giaoHang', 'thuTien', 'keHoach', 'ncc', 'taiKhoan', 'deNghi', 'deNghiDon', 'chiTien', 'coDinh', 'chungTu', 'nguoiDung', 'congTy'].forEach(function (t) { console.log(BANG[t].tab + ': ' + docBang(t).dong.length + ' dòng'); });
   console.log('Thư mục chứng từ: https://drive.google.com/drive/folders/' + thuMuc(TM_GOC) + ' . Hãy chuyển vào PEFSO_APP, app vẫn tìm thấy.');

@@ -136,3 +136,9 @@ dialog.rongra{width:min(94vw,740px);max-height:92vh;max-height:92dvh;overflow:au
 /* lương */
 dialog h3{margin:20px 0 6px}dialog h3+.dem{margin-bottom:10px}.cuoi+.dem{margin-top:12px}
 .phieul h3{background:#eef2f0;padding:8px 12px;margin:20px -12px 12px;font-size:16px}.phieul dl{grid-template-columns:1fr auto}.phieul dd{text-align:right}
+/* giá thành */
+.goiy{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--mo);font-size:14.5px;min-height:24px}.goiy b{color:var(--la)}.goiy.thap,.goiy.thap b{color:var(--cam-dam)}.goiy .nut.nho{min-height:44px}.goiy[hidden],.lydogia[hidden]{display:none}.lydogia{grid-column:1/-1}
+.gtnl{display:grid;grid-template-columns:minmax(0,1fr) 110px 46px;gap:10px;padding-bottom:12px}.gttat{margin:-14px 0 28px}
+.ds a.gtxem{display:inline;padding:12px 0;color:var(--cam-dam);text-decoration:underline}.gon+dl{margin-top:14px}
+.gtl{padding:14px 0;border-top:1px solid var(--vien)}.gtl .dem{margin:6px 0 0}.gtld{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.gtl dl{margin:8px 0 0}
+@media(max-width:760px){.ben a[href='#/giathanh']{display:none}.gtnl{grid-template-columns:minmax(0,1fr) 46px}.gtnl label:first-child{grid-column:1/-1}}

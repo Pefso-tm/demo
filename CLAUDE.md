@@ -17,6 +17,7 @@ docs/ (GitHub Pages)  --POST JSON-->  apps-script/Code.gs (Web app)  -->  Google
 - `apps-script/Code.gs`: máy chủ. Mọi kiểm tra quyền và tính tiền nằm ở đây.
 - `apps-script/GiaCong.gs`: phần gia công, cùng dự án Apps Script với `Code.gs` và dùng chung hàm đọc, ghi, khóa, nhật ký. `docs/gia-cong.js` là giao diện của phần này.
 - `apps-script/Luong.gs`: tính lương tháng, cùng dự án với `Code.gs`. `docs/luong.js` là trang Lương, `docs/phieu-luong.js` là phiếu lương và danh sách ký nhận dạng PDF. Dữ liệu ở file riêng `Pefso_Luong` (`SHEET_LUONG`), do `caiDatLuong()` tạo.
+- `apps-script/GiaThanh.gs`: giá thành, giá gợi ý, lãi của báo giá, cùng dự án với `Code.gs`. `docs/gia-thanh.js` là trang Giá thành và phần giá gợi ý trong báo giá. Dữ liệu ở file riêng `Pefso_Gia-thanh` (`SHEET_GIA`), do `caiDatGiaThanh()` tạo.
 - `cham-cong/`: máy chủ chấm công (`ChamCong.gs`), là **dự án Apps Script riêng**, file dữ liệu riêng `Pefso_Cham-cong`. `docs/cham/` là trang nhân viên quét mã QR, `docs/cham-cong.js` là mục Chấm công trong app. Địa chỉ ở `API_CHAM` trong `docs/config.js`; để trống thì app ẩn mục này.
 - `thu/`: máy chủ giả lập, dữ liệu hư cấu, kiểm thử.
 
@@ -26,7 +27,7 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 
 1. **Kho này công khai.** Không commit mã file Sheet, dữ liệu khách, giá, mật khẩu, Client secret, `CLAUDE.local.md`, `.clasp.json`. Dữ liệu thử phải là hư cấu.
 2. **Quyền kiểm tra ở máy chủ, theo từng cột.** Ẩn nút ở giao diện là chưa đủ. Cột nào không có trong `COT` thì không gửi về app. Cột nào một vai không được xem thì khai ở `COT_THEO_VAI_TRO`.
-3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO. Đã cho phép từ bản 1.6: số tiền trên đề nghị chi (CEO, Kế toán thấy hết, người khác chỉ thấy khoản mình lập) và tổng lương theo tháng (chỉ CEO, Kế toán). Từ bản 1.7: tiền gia công từng người, hiện chỉ CEO. Từ bản 1.9: mức lương và bảng lương từng người; từ bản 1.10 Kế toán cũng xem được (chỉ xem). Không đọc tab `Gia_theo_NCC`.
+3. **Không gửi giá mua, giá vốn, lương về app** khi chưa có yêu cầu rõ ràng của CEO. Đã cho phép từ bản 1.6: số tiền trên đề nghị chi (CEO, Kế toán thấy hết, người khác chỉ thấy khoản mình lập) và tổng lương theo tháng (chỉ CEO, Kế toán). Từ bản 1.7: tiền gia công từng người, hiện chỉ CEO. Từ bản 1.9: mức lương và bảng lương từng người; từ bản 1.10 Kế toán cũng xem được (chỉ xem). Từ bản 1.11: giá mua và giá thành, chỉ CEO và Kế toán; lãi và các mức chung chỉ CEO; Sales chỉ nhận giá gợi ý; Sản xuất không nhận gì. Không đọc tab `Gia_theo_NCC`.
 4. **Sales không được gửi báo giá khi CEO chưa duyệt giá.** Sửa báo giá đã duyệt thì phải duyệt lại.
 5. **Tìm cột theo tên ở dòng 1**, không theo vị trí. Không đổi tên, xóa hay chèn cột vào giữa. Cột mới thêm ở cuối, trong `caiDat()`.
 6. **Không ghi đè cột công thức**: `Trang_thai` và `Dong_san_pham` của tab `Khach_hang`, `QA • kiểm tra` của Product Master, các cột tiêu đề cam của file kế hoạch sản xuất (`SKU`, `Tiến độ` ở tab `Giao-hang`; từ `Dòng hàng` đến `Năm` ở tab `Ke-hoach`).
@@ -78,6 +79,10 @@ Google Sheet là nơi lưu dữ liệu duy nhất. Không thêm cơ sở dữ li
 - Phiếu lương (bản 1.10) chỉ tạo khi tháng đã chốt, làm ngay trên máy người dùng, máy chủ không giữ bản sao. Không in ghi chú nội bộ và phần bảo hiểm công ty đóng.
 - Tài khoản nhận lương ở tab `Tai-khoan` của `Pefso_Luong`, chỉ thêm dòng, dòng cuối là dòng đang dùng. Tên chủ tài khoản khác tên nhân viên thì phải có giấy ủy quyền. App và nhật ký chỉ có 4 số cuối; số đầy đủ chỉ đi qua `xuatCKLuong`, chỉ CEO.
 - File Sacombank trả lương (`xuatCKLuong`) tách riêng với file gia công, chỉ cho tháng đã chốt, số tiền lấy từ `Bang-luong`. Mỗi lần xuất ghi tab `Xuat-CK` của `Pefso_Luong`; xuất lại, hoặc mở lại tháng đã xuất, phải xác nhận (`lai: true`).
+- Giá thành (bản 1.11): tab `Gia-mua` và `Cong-thuc` chỉ thêm dòng, đổi giá là dòng mới. Kế toán nhập thì `Chờ duyệt`, CEO duyệt mới dùng; CEO nhập thì dùng ngay. Giá đang dùng là dòng đã duyệt có ngày áp dụng gần nhất đã tới. Giá thành luôn tính ra, không lưu, nên đổi một giá mua thì mọi sản phẩm đổi theo; báo giá đã lưu không đổi.
+- `gtTinh()` và `gtDon()` giữ toàn bộ công thức: giá gợi ý = (tiền hàng + VAT đầu vào nếu hàng xuất khẩu + công xưởng + phần phí mỗi đơn) chia cho (1 trừ chi phí chung trừ lãi mong muốn), làm tròn lên. Phí mỗi đơn chia theo giá trị dòng nên đơn nhỏ có giá cao hơn. Các mức nằm ở tab `Thiet-lap`, CEO sửa trong app: **không ghi mức thật vào mã, kiểm thử hay tài liệu trong kho**.
+- Mã chưa có giá thành thì không gợi ý, không đoán, Sales báo giá như cũ. Sales để giá dưới mức gợi ý phải ghi lý do (cột `Lý do giá thấp`), kiểm ở `luuDon`. Câu báo lỗi và câu trả lời cho Sales không được có giá thành, hòa vốn, lãi.
+- CEO thấy lãi từng dòng (`laiDon`) khi đơn ở bước Báo giá: xanh là đạt lãi mong muốn, vàng là từ hòa vốn tới mức đó, đỏ là dưới hòa vốn. Mọi báo giá vẫn phải CEO duyệt.
 
 ## Giao diện
 
@@ -109,6 +114,8 @@ Bài `node thu/cham-cong.js` kiểm phần chấm công: máy chủ riêng, tran
 
 Bài `node thu/luong.js` kiểm phần lương, cả máy chủ và giao diện; thêm `may-chu` để chỉ chạy máy chủ. Khung giả lập hai máy chủ nằm ở `thu/khung-cham-cong.js`, dùng chung với bài chấm công.
 
+Bài `node thu/gia-thanh.js` kiểm phần giá thành, giá gợi ý và lãi, cả máy chủ và giao diện; thêm `may-chu` để chỉ chạy máy chủ.
+
 Máy không có Python thì các bài Node dùng `dung-ban-thu.py` sẽ dừng ngay từ đầu: đó là thiếu công cụ, không phải lỗi app. Đặt biến `PYTHON` trỏ tới bản Python khác nếu có.
 
 Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **không** được làm. Trên Windows dùng `python` thay cho `python3`. `cai-app-dang-nhap.py` luôn in lỗi `in-incognito` vì chạy trong Chrome ẩn danh; đó không phải lỗi app.
@@ -117,7 +124,7 @@ Thêm chức năng thì thêm kiểm thử cho nó, nhất là: vai nào **khôn
 
 - **Giao diện:** đẩy nhánh `main`, GitHub Pages tự cập nhật từ `docs/` sau 1 đến 3 phút. Khi thêm hoặc đổi tên file, cập nhật danh sách `FILE` và tăng số ở `KHO` trong `docs/sw.js`.
 - **Máy chủ:** đẩy lên GitHub **không** cập nhật Apps Script. Phải đưa `Code.gs` vào dự án Apps Script, rồi Deploy, Manage deployments, sửa bản đang dùng, chọn New version. Không tạo New deployment vì địa chỉ `/exec` sẽ khác.
-- Dự án Apps Script có bốn file phải khớp kho: `Code`, `GiaCong`, `Luong`, `appsscript.json`. Sửa file nào thì dán file đó.
+- Dự án Apps Script có năm file phải khớp kho: `Code`, `GiaCong`, `Luong`, `GiaThanh`, `appsscript.json`. Sửa file nào thì dán file đó.
 - Dự án chấm công (`PEFSO Cham cong`) dán và Deploy riêng, từ `cham-cong/`. Đổi địa chỉ app thì chạy lại `cham-cong/tao-qr.py` và in lại mã QR.
 - Tăng `PHIEN_BAN` trong `Code.gs` mỗi lần sửa. Mở địa chỉ `/exec` để xem phiên bản đang chạy.
 - Bản có cột hoặc tab mới: dán `Code.gs`, chạy `caiDat` trước, rồi mới Deploy New version. Làm ngược thì app báo thiếu cột.

@@ -1,4 +1,4 @@
-/* Khung chung cho thu/cham-cong.js và thu/luong.js: máy chủ app và máy chủ chấm công chạy giả, gọi được sang nhau. Dữ liệu hư cấu. */
+/* Khung chung cho thu/cham-cong.js, thu/luong.js và thu/gia-thanh.js: máy chủ app và máy chủ chấm công chạy giả, gọi được sang nhau. Dữ liệu hư cấu. */
 require('./gia-lap-google.js'); const fs = require('fs'), path = require('path'), assert = require('assert');
 const RealDate = Date; let gioThu = null; class Ngay extends RealDate { constructor(...a) { if (a.length) super(...a); else super(Ngay.now()); } static now() { return gioThu === null ? RealDate.now() : gioThu; } } global.Date = Ngay;
 const dat = s => { gioThu = RealDate.parse(s.replace(' ', 'T') + ':00+07:00'); };
@@ -8,9 +8,9 @@ function mayChu() {
   const g = taoGoogle(duLieuThu('2026-12-28', true), { SHEET_KH: 'kh', SHEET_SP: 'sp', SHEET_GD: 'gd', SHEET_KHSX: 'kx', SHEET_NCC: 'nc', SHEET_CH: 'ch', SHEET_GC: 'gc', SHEET_GC_CU: 'gcu', CLIENT_ID: 'app' }), ten = Object.keys(g).filter(k => /[A-Z]\w+(App|Service|ities)$/.test(k));
   const P = Object.getPrototypeOf(g.F.gc[0]); let mang = true;
   const them = t => { const s = Object.create(P); Object.assign(s, { ten: t, d: [], max: 1000, cam: [], luaChon: {} }); s.getLastColumn = function () { return (this.d[0] || []).length; }; const cu = s.getRange; s.getRange = function (...a) { const r = cu.apply(this, a), sv = r.setValues; r.setValues = v => { sv.call(r, v); return r; }; r.setFontWeight = () => r; return r; }; return s; };
-  const moLuong = g.SpreadsheetApp.openById, urlCu = g.UrlFetchApp.fetch; g.SpreadsheetApp.openById = id => id === 'lu' ? moFile(g, 'lu', them) : moLuong(id); g.SpreadsheetApp.create = () => { g.F.lu = [them('Trang tính1')]; return moFile(g, 'lu', them); }; g.F.lu = [];
+  const moLuong = g.SpreadsheetApp.openById, urlCu = g.UrlFetchApp.fetch; g.SpreadsheetApp.openById = id => id === 'lu' || id === 'gt' ? moFile(g, id, them) : moLuong(id); g.SpreadsheetApp.create = t => { const id = t === 'Pefso_Gia-thanh' ? 'gt' : 'lu'; g.F[id] = [them('Trang tính1')]; return moFile(g, id, them); }; g.F.lu = [];
   g.UrlFetchApp.fetch = (u, o) => { if (!/^https:\/\/script\.google\.com\//.test(u)) return urlCu(u, o); const t = mang ? m.doPost({ postData: { contents: o.payload } }).t : '<html>'; return { getResponseCode: () => 200, getContentText: () => t }; };
-  const A = new Function(...ten, 'console', R('apps-script/Code.gs') + '\n' + R('apps-script/GiaCong.gs') + '\n' + R('apps-script/Luong.gs') + ';return { doPost, caiDatLuong, luThueLuyTien, luCongChuan }')(...ten.map(k => g[k]), con), app = A.doPost;
+  const A = new Function(...ten, 'console', R('apps-script/Code.gs') + '\n' + R('apps-script/GiaCong.gs') + '\n' + R('apps-script/Luong.gs') + '\n' + R('apps-script/GiaThanh.gs') + ';return { doPost, caiDatLuong, caiDatGiaThanh, gtDon, gtTronLen, luThueLuyTien, luCongChuan }')(...ten.map(k => g[k]), con), app = A.doPost;
   const goiApp = y => JSON.parse(app({ postData: { contents: JSON.stringify(y) } }).t);
   const tt = {}, k = taoGoogle({}, tt); let taoFile = 0;
   const mo = id => moFile(k, id, them);
